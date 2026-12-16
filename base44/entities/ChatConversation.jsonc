@@ -8,6 +8,7 @@
     },
     "messages": {
       "type": "array",
+      "description": "Chat messages",
       "items": {
         "type": "object",
         "properties": {
@@ -20,14 +21,34 @@
           },
           "content": {
             "type": "string"
+          },
+          "attachments": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 180
+                },
+                "file_uri": {
+                  "type": "string",
+                  "maxLength": 512
+                }
+              },
+              "required": [
+                "name",
+                "file_uri"
+              ]
+            }
           }
         },
         "required": [
           "role",
           "content"
         ]
-      },
-      "description": "Chat messages"
+      }
     }
   },
   "required": [

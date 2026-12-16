@@ -1,12 +1,18 @@
 import React from 'react';
 import ChatMarkdown from '@/components/ailab/ChatMarkdown';
 import KeystoneIcon from '@/components/ailab/KeystoneIcon';
+import { Paperclip } from 'lucide-react';
 
 export default function ChatMessageBubble({ msg }) {
   if (msg.role === 'user') {
     return (
       <div className="flex min-w-0 justify-end">
         <div className="max-w-[90%] rounded-2xl rounded-tr-sm border border-border bg-muted px-4 py-3 text-sm leading-7 text-foreground sm:max-w-[80%]">
+          {msg.attachments?.length > 0 && <ul aria-label="Attachments" className="mb-2 space-y-1 text-xs text-muted-foreground">
+            {msg.attachments.map((file, index) => <li key={index} className="flex items-center gap-2">
+              <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="break-all">{file.name}</span>
+            </li>)}
+          </ul>}
           <p className="whitespace-pre-wrap break-words">{msg.content}</p>
         </div>
       </div>

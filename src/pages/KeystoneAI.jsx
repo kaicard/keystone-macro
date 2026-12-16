@@ -14,6 +14,7 @@ import ChatHistorySidebar from '@/components/ailab/ChatHistorySidebar';
 import useReplyReveal from '@/components/ailab/useReplyReveal';
 import WeeklyChatSuggestions from '@/components/ailab/WeeklyChatSuggestions';
 import OwnerInsightsShortcut from '@/components/ailab/OwnerInsightsShortcut';
+import ChatAttachmentPicker from '@/components/ailab/ChatAttachmentPicker';
 
 // ─── Analyst Chat ────────────────────────────────────────────────────────────
 
@@ -29,6 +30,8 @@ export default function KeystoneAI() {
   const [messages, setMessages] = useState([]);
   const { revealReply, cancelReveal } = useReplyReveal(setMessages);
   const [input, setInput] = useState('');
+  const [files, setFiles] = useState([]);
+  const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sendError, setSendError] = useState('');
   const [activeId, setActiveId] = useState(null);
@@ -61,30 +64,57 @@ export default function KeystoneAI() {
   };
 
   const sendMessage = async (text) => {
-    const userMsg = text || input.trim();
+    const pending = text ? [] : files;
+    const userMsg = text || input.trim() || (pending.length ? 'Please review the attached files and summarise what they show.' : '');
     if (!userMsg || loading) return;
     if (!isAuthenticated) { navigateToLogin(); return; }
-    setInput('');
-    const userMsgObj = { role: 'user', content: userMsg };
-    const newMessages = [...messages, userMsgObj];
-    setMessages(newMessages);
     setLoading(true);
-
     setSendError('');
     try {
-      const response = await base44.functions.invoke('keystoneChat', {
-        mode: 'analyst', message: userMsg, history: messages,
-      });
+      let attachments = [];
+      if (pending.length) {
+        setUploading(true);
+        const results = await Promise.allSettled(pending.map(async item => {
+          if (item.file_uri) return item;
+          const extension = item.name.split('.').pop().toLowerCase();
+          const upload = new File([item.file], `attachment.${extension}`, { type: item.file.type });
+          const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: upload });
+          if (!file_uri) throw new Error('Upload failed');
+          return { ...item, file_uri };
+        }));
+        const uploaded = results.map((result, index) => result.status === 'fulfilled' ? result.value : pending[index]);
+        setFiles(uploaded);
+        setUploading(false);
+        if (uploaded.some(item => !item.file_uri)) {
+          setSendError('Some files could not be uploaded. Try again or remove them.');
+          return;
+        }
+        attachments = uploaded.map(({ name, file_uri }) => ({ name, file_uri }));
+      }
+      const userMsgObj = { role: 'user', content: userMsg, ...(attachments.length ? { attachments } : {}) };
+      const newMessages = [...messages, userMsgObj];
+      const isInsights = /^\/insights(?:\s|$)/i.test(userMsg);
+      const history = messages.slice(-16).map(({ role, content, attachments: previous }) => ({ role, content: content.slice(-2500), ...(previous?.length ? { attachments: previous } : {}) }));
+      if (!isInsights && !attachments.length) {
+        const seen = new Set(history.flatMap(message => message.attachments?.map(file => file.file_uri) || []));
+        const earlier = messages.slice(0, -16).reverse().flatMap(message => message.attachments || []).filter(file => !seen.has(file.file_uri)).slice(0, 3);
+        if (earlier.length) history.unshift({ role: 'user', content: 'Earlier attachments in this conversation', attachments: earlier });
+      }
+      setMessages(newMessages);
+      const response = await base44.functions.invoke('keystoneChat', { mode: 'analyst', message: userMsg, history, attachments });
       const reply = response?.data?.reply;
       if (!reply) throw new Error('No response was returned. Please try again.');
+      if (!text) { setInput(''); setFiles([]); }
       const finalMessages = [...newMessages, { role: 'assistant', content: reply }];
-      const completed = await revealReply(newMessages, reply);
-      if (completed) persistConversation(finalMessages, userMsg).catch(err => console.error('Chat save failed:', err));
+      if (await revealReply(newMessages, reply)) {
+        try { await persistConversation(finalMessages, pending.length && !text && !input.trim() ? pending[0].name : userMsg); }
+        catch { setSendError('The reply is ready, but this conversation could not be saved.'); }
+      }
     } catch (error) {
       setMessages(messages);
-      setInput(userMsg);
-      setSendError(error.response?.data?.error || 'Unable to get a response. Your question is ready to send again.');
+      setSendError(error.response?.data?.error || 'Unable to get a response. Please try again.');
     } finally {
+      setUploading(false);
       setLoading(false);
     }
   };
@@ -92,7 +122,10 @@ export default function KeystoneAI() {
   const handleKeyDown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
 
   const handleNewChat = () => {
+    if (loading) return;
     cancelReveal();
+    setFiles([]);
+    setInput('');
     setSendError('');
     setMessages([]);
     setActiveId(null);
@@ -100,13 +133,18 @@ export default function KeystoneAI() {
   };
 
   const handleSelectConversation = (conv) => {
+    if (loading) return;
     cancelReveal();
+    setFiles([]);
+    setInput('');
+    setSendError('');
     setMessages(conv.messages || []);
     setActiveId(conv.id);
     setSidebarOpen(false);
   };
 
   const handleDeleteConversation = async (id) => {
+    if (loading) return;
     try {
       await base44.entities.ChatConversation.delete(id);
       if (id === activeId) handleNewChat();
@@ -194,13 +232,16 @@ export default function KeystoneAI() {
 
               <div className="pt-4 pb-2">
                 {sendError && <p role="alert" className="mb-3 text-sm text-destructive">{sendError}</p>}
-                <div className="rounded-2xl border border-border bg-background p-4 flex gap-3 items-end focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
-                  <Textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKeyDown}
-                    placeholder="Ask about macro, markets, positioning, or portfolio construction…"
-                    className="resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 p-0 text-sm min-h-[44px] max-h-36" rows={1} />
-                  <Button aria-label="Send message" onClick={() => sendMessage()} disabled={!input.trim() || loading} size="icon" className="rounded-xl h-9 w-9 shrink-0">
-                    <Send className="w-4 h-4" />
-                  </Button>
+                {uploading && <p role="status" className="mb-2 text-xs text-muted-foreground">Uploading attachments…</p>}
+                <div className="flex flex-col gap-2 rounded-2xl border border-border bg-background p-3 sm:p-4 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
+                  <ChatAttachmentPicker files={files} onChange={setFiles} onError={setSendError} disabled={loading} onRequestSignIn={isAuthenticated ? undefined : navigateToLogin}>
+                    <Textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKeyDown} disabled={loading}
+                      aria-label="Message Keystone AI" placeholder="Ask a question or attach a file…"
+                      className="min-w-0 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 p-0 text-sm min-h-[44px] max-h-36" rows={1} />
+                    <Button aria-label="Send message" onClick={() => sendMessage()} disabled={(!input.trim() && !files.length) || loading} size="icon" className="rounded-xl h-9 w-9 shrink-0">
+                      <Send className="w-4 h-4" />
+                    </Button>
+                  </ChatAttachmentPicker>
                 </div>
                 <p className="text-xs text-muted-foreground/50 text-center mt-2">
                   Keystone AI can make mistakes. Please double-check important information and verify figures before acting on them.
