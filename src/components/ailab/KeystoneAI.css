@@ -1,0 +1,41 @@
+.keystone-ai .keystone-ai-panel {
+  border-radius: 14px;
+  border-color: hsl(var(--border) / .8);
+  box-shadow: 0 6px 28px hsl(var(--foreground) / .035);
+}
+
+.keystone-ai .keystone-ai-composer {
+  border-radius: 12px;
+  border-color: hsl(var(--border) / .8);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.keystone-ai .keystone-ai-composer:focus-within {
+  border-color: hsl(var(--primary) / .6);
+  box-shadow: 0 0 0 3px hsl(var(--primary) / .09);
+}
+
+.keystone-ai .keystone-ai-composer textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.keystone-ai .keystone-ai-composer button,
+.keystone-ai .keystone-ai-starter {
+  border-radius: 8px;
+}
+
+.keystone-ai .keystone-ai-starter.keystone-ai-starter {
+  border-color: hsl(var(--border) / .72);
+  line-height: 1.55;
+}
+
+.keystone-ai .keystone-ai-starter.keystone-ai-starter:hover {
+  border-color: hsl(var(--primary) / .35);
+  background-color: hsl(var(--primary) / .045);
+}
+
+.keystone-ai .keystone-ai-bubble {
+  border-radius: 12px 5px 12px 12px;
+  border-color: hsl(var(--border) / .68);
+}

@@ -33,7 +33,7 @@ export default function WeeklyChatSuggestions({ onSelect }) {
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-2xl">
       {questions.map(text => (
         <button key={text} onClick={() => onSelect(text)}
-          className="rounded-lg border border-border/50 bg-background/30 px-4 py-3 text-left text-sm text-muted-foreground hover:text-foreground hover:border-primary/20 hover:bg-background/50 transition-colors duration-200">
+          className="keystone-ai-starter rounded-lg border border-border/50 bg-background/30 px-4 py-3 text-left text-sm text-muted-foreground hover:text-foreground hover:border-primary/20 hover:bg-background/50 transition-colors duration-200">
           {text}
         </button>
       ))}

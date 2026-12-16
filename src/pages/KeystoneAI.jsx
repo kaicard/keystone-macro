@@ -15,6 +15,7 @@ import useReplyReveal from '@/components/ailab/useReplyReveal';
 import WeeklyChatSuggestions from '@/components/ailab/WeeklyChatSuggestions';
 import OwnerInsightsShortcut from '@/components/ailab/OwnerInsightsShortcut';
 import ChatAttachmentPicker from '@/components/ailab/ChatAttachmentPicker';
+import '@/components/ailab/KeystoneAI.css';
 
 // ─── Analyst Chat ────────────────────────────────────────────────────────────
 
@@ -155,7 +156,7 @@ export default function KeystoneAI() {
   };
 
   return (
-    <div className="pt-24 lg:pt-28 pb-10 min-h-screen relative">
+    <div className="keystone-ai pt-24 lg:pt-28 pb-10 min-h-screen relative">
       <PageBackground />
       <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 ${isAuthenticated ? 'lg:flex lg:gap-6' : ''}`}>
 
@@ -196,12 +197,12 @@ export default function KeystoneAI() {
               </div>
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight">Keystone AI</h1>
-                <p className="text-xs text-muted-foreground">Macro Intelligence Analyst</p>
+                <p className="text-xs text-muted-foreground">Keystone Macro’s research assistant</p>
               </div>
             </div>
           </motion.div>
 
-          <div className="session-record-block flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-6" style={{ minHeight: 'calc(100vh - 230px)' }}>
+          <div className="keystone-ai-panel session-record-block flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-6" style={{ minHeight: 'calc(100vh - 230px)' }}>
             <div className="flex items-center justify-between gap-3 border-b border-border pb-4 mb-6">
               <p className="text-xs font-medium text-muted-foreground">Research conversation</p>
               {isAuthenticated && messages.length > 0 && (
@@ -233,7 +234,7 @@ export default function KeystoneAI() {
               <div className="pt-4 pb-2">
                 {sendError && <p role="alert" className="mb-3 text-sm text-destructive">{sendError}</p>}
                 {uploading && <p role="status" className="mb-2 text-xs text-muted-foreground">Uploading attachments…</p>}
-                <div className="flex flex-col gap-2 rounded-2xl border border-border bg-background p-3 sm:p-4 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
+                <div className="keystone-ai-composer flex flex-col gap-2 rounded-2xl border border-border bg-background p-3 sm:p-4">
                   <ChatAttachmentPicker files={files} onChange={setFiles} onError={setSendError} disabled={loading} onRequestSignIn={isAuthenticated ? undefined : navigateToLogin}>
                     <Textarea ref={textareaRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKeyDown} disabled={loading}
                       aria-label="Message Keystone AI" placeholder="Ask a question or attach a file…"
