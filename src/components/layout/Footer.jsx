@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Linkedin, Mail } from 'lucide-react';
 import KeystoneLogo from '@/components/brand/KeystoneLogo';
+import FooterCareers from '@/components/layout/FooterCareers';
 
 const footerLinks = [
   {
@@ -69,6 +70,8 @@ export default function Footer() {
             Newsletter options <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         </div>
+
+        <FooterCareers />
 
         <div className="mt-6 flex flex-col gap-2 border-t border-border/25 pt-5 text-[10px] text-muted-foreground/40 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Keystone Macro</p>

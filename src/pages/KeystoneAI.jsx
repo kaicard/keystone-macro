@@ -102,7 +102,7 @@ export default function KeystoneAI() {
         if (earlier.length) history.unshift({ role: 'user', content: 'Earlier attachments in this conversation', attachments: earlier });
       }
       setMessages(newMessages);
-      const response = await base44.functions.invoke('keystoneChat', { mode: 'analyst', message: userMsg, history, attachments });
+      const response = await base44.functions.invoke('keystoneChat', { mode: 'analyst', message: userMsg, history, attachments, conversationId: activeId });
       const reply = response?.data?.reply;
       if (!reply) throw new Error('No response was returned. Please try again.');
       if (!text) { setInput(''); setFiles([]); }
@@ -249,7 +249,7 @@ export default function KeystoneAI() {
                 </p>
                 <p className="text-xs text-muted-foreground/40 text-center mt-1">
                   {isAuthenticated
-                    ? 'Chats are saved to your account · For informational purposes only · Not financial advice'
+                    ? 'Recent saved chats can inform new chats · For informational purposes only · Not financial advice'
                     : 'Sign in to use Keystone AI · For informational purposes only · Not financial advice'}
                 </p>
               </div>

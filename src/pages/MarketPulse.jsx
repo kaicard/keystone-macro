@@ -16,6 +16,7 @@ import CreditAndCurve from '@/components/marketpulse/CreditAndCurve';
 import LiveTickerBar from '@/components/marketpulse/LiveTickerBar';
 import InstrumentChartModal from '@/components/marketpulse/InstrumentChartModal';
 import PerformanceChart from '@/components/marketpulse/PerformanceChart';
+import CommoditySpot from '@/components/marketpulse/CommoditySpot';
 
 function fmtPrice(price, name) {
   if (price == null) return '-';
@@ -57,7 +58,9 @@ function getYahooUrl(item) {
 }
 
 function LiveTile({ item, onSelect, watchlist }) {
-  const status = getInstrumentStatus(item.name || item.ticker);
+  const status = getInstrumentStatus(item.category === 'commodities'
+    ? item.ticker.endsWith('=F') ? 'WTI Crude' : item.ticker === 'SLV' ? 'SPY' : item.ticker
+    : item.name || item.ticker);
   const { isWatched, toggleWatchlist } = watchlist;
   const watched = isWatched(item.ticker);
 
@@ -312,8 +315,14 @@ export default function MarketPulse() {
                 </div>
               </TabsContent>
 
-              <TabsContent value="commodities">
-                <LiveGrid items={live?.commodities} cols={4} onSelect={setSelectedInstrument} watchlist={watchlistHook} loading={liveLoading} />
+              <TabsContent value="commodities" className="space-y-8">
+                <CommoditySpot items={live?.commodity_spot?.items} loading={liveLoading} />
+                <section aria-labelledby="commodities-futures">
+                  <h3 id="commodities-futures" className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Futures &amp; ETFs</h3>
+                  {liveLoading || live?.commodities?.length ? (
+                    <LiveGrid items={live?.commodities} cols={4} onSelect={setSelectedInstrument} watchlist={watchlistHook} loading={liveLoading} />
+                  ) : <p className="text-sm text-muted-foreground">Commodity quotes are temporarily unavailable.</p>}
+                </section>
               </TabsContent>
 
               <TabsContent value="fx">

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { fetchYahooQuoteMap } from '../../shared/yahooQuotes.ts';
+import { refreshCommoditySpot } from '../../shared/commoditySpot.ts';
 import { waitUntil } from 'base44:runtime';
 import { getCaller, limitRequests } from '../../shared/requestSecurity.ts';
 
@@ -89,17 +90,22 @@ const TICKERS = [
   { sym: 'USDCAD=X', name: 'USD/CAD',        cat: 'fx' },
   { sym: 'USDCNH=X', name: 'USD/CNH',        cat: 'fx' },
   // Commodities
-  { sym: 'GLD',      name: 'Gold',           cat: 'commodities' },
-  { sym: 'GC=F',     name: 'Gold Futures',   cat: 'commodities' },
-  { sym: 'SLV',      name: 'Silver',         cat: 'commodities' },
-  { sym: 'SI=F',     name: 'Silver Futures', cat: 'commodities' },
-  { sym: 'PL=F',     name: 'Platinum',       cat: 'commodities' },
-  { sym: 'CL=F',     name: 'WTI Crude',      cat: 'commodities' },
-  { sym: 'BZ=F',     name: 'Brent Crude',    cat: 'commodities' },
-  { sym: 'NG=F',     name: 'Natural Gas',    cat: 'commodities' },
-  { sym: 'HG=F',     name: 'Copper',         cat: 'commodities' },
-  { sym: 'ZW=F',     name: 'Wheat',          cat: 'commodities' },
-  { sym: 'ZC=F',     name: 'Corn',           cat: 'commodities' },
+  { sym: 'GLD',      name: 'Gold ETF (GLD)',    cat: 'commodities' },
+  { sym: 'GC=F',     name: 'Gold Futures',      cat: 'commodities' },
+  { sym: 'SLV',      name: 'Silver ETF (SLV)',  cat: 'commodities' },
+  { sym: 'SI=F',     name: 'Silver Futures',    cat: 'commodities' },
+  { sym: 'PL=F',     name: 'Platinum Futures',  cat: 'commodities' },
+  { sym: 'PA=F',     name: 'Palladium Futures', cat: 'commodities' },
+  { sym: 'CL=F',     name: 'WTI Crude Futures',cat: 'commodities' },
+  { sym: 'BZ=F',     name: 'Brent Crude Futures', cat: 'commodities' },
+  { sym: 'NG=F',     name: 'Natural Gas Futures', cat: 'commodities' },
+  { sym: 'HG=F',     name: 'Copper Futures', cat: 'commodities' },
+  { sym: 'ZW=F',     name: 'Wheat Futures', cat: 'commodities' },
+  { sym: 'ZC=F',     name: 'Corn Futures', cat: 'commodities' },
+  { sym: 'ZS=F',     name: 'Soybean Futures', cat: 'commodities' },
+  { sym: 'KC=F',     name: 'Coffee Futures', cat: 'commodities' },
+  { sym: 'CC=F',     name: 'Cocoa Futures', cat: 'commodities' },
+  { sym: 'SB=F',     name: 'Sugar Futures', cat: 'commodities' },
   // Crypto
   { sym: 'BTC-USD',  name: 'Bitcoin',        cat: 'crypto' },
   { sym: 'ETH-USD',  name: 'Ethereum',       cat: 'crypto' },
@@ -157,13 +163,14 @@ function isValidPrice(ticker, price) {
   return price >= 0.1 && price <= 50000;
 }
 
-async function fetchAndCache(base44, existingCacheId) {
-  const symbols = TICKERS.map(t => t.sym);
+async function fetchAndCache(base44, existingCacheId, previousSpot) {
+  const symbols = [...new Set(TICKERS.map(t => t.sym))];
+  const commodity_spot = await refreshCommoditySpot(previousSpot);
   const quoteMap = await fetchYahooQuoteMap(symbols);
 
   const organized = {
     indices: [], equities: [], etfs: [], fx: [], commodities: [], crypto: [],
-    vix: null, dxy: null,
+    vix: null, dxy: null, commodity_spot,
   };
 
   for (const t of TICKERS) {
@@ -221,14 +228,14 @@ export default async function(req) {
         if (!hasQuotes) {
           const limited = await limitRequests(base44, user, 'quote-refresh', { minute: 6, day: 500 });
           if (limited) return limited;
-          const { organized } = await fetchAndCache(base44, entry.id);
+          const { organized } = await fetchAndCache(base44, entry.id, data.commodity_spot);
           return Response.json({ ok: true, data: organized, cached: false, ts: Date.now() });
         }
         // Serve any cached data immediately and refresh in background when stale.
         // This avoids blocking the user on a slow Yahoo Finance fetch.
-        if (age >= STALE_TTL_MS) {
+        if (!data.commodity_spot || (!data.commodity_spot.items?.length && !data.commodity_spot.retry) || age >= STALE_TTL_MS) {
           const limited = await limitRequests(base44, user, 'quote-refresh', { minute: 6, day: 500 });
-          if (!limited) waitUntil(fetchAndCache(base44, entry.id));
+          if (!limited) waitUntil(fetchAndCache(base44, entry.id, data.commodity_spot));
         }
         return Response.json({ ok: true, data, cached: true, ts: new Date(entry.fetched_at).getTime() });
       }
