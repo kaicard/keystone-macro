@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
+import { selectNewsletterPhoto } from '../../shared/newsletterPhotography.ts';
 
 // Safety net: the model occasionally still emits bare numbered citation markers
 // such as "[4]" or "[4, 9]". They have no reference list to point at, so strip
@@ -7,7 +8,7 @@ import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
 const CITATION_MARKER = /[ \t]*\[\d+(?:\s*,\s*\d+)*\](?!\()/g;
 const stripCitations = (text) => (typeof text === 'string' ? text.replace(CITATION_MARKER, '') : text);
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
 
@@ -69,6 +70,7 @@ Format:
 - takeaway: Concise actionable takeaway (2-4 sentences)
 - what_would_change_mind: What evidence would alter this view
 - read_time_minutes: Estimated read time (integer, 5-12)
+- cover_options: two possible covers, each with image_subject and image_query. Copy a distinct concrete subject from the title, subtitle or executive summary for each image_subject. Use a short Wikimedia Commons photo search for that subject as image_query. Prefer real locations, institutions or infrastructure central to the note. No generic finance imagery, URLs or invented photo titles.
 - sources: 3-8 objects with title, publisher, url, and accessed_at. URLs must be direct HTTPS source pages, never search-result pages.
 
 CRITICAL: NEVER write numbered citation markers such as [1], [4] or [4, 9] anywhere in the text. Sources belong only in the sources array.`;
@@ -89,6 +91,7 @@ CRITICAL: NEVER write numbered citation markers such as [1], [4] or [4, 9] anywh
           takeaway:              { type: 'string' },
           what_would_change_mind:{ type: 'string' },
           read_time_minutes:     { type: 'number' },
+          cover_options: { type: 'array', items: { type: 'object', properties: { image_subject: { type: 'string' }, image_query: { type: 'string' } } } },
           sources: { type: 'array', items: { type: 'object', properties: {
             title: { type: 'string' }, publisher: { type: 'string' }, url: { type: 'string' }, accessed_at: { type: 'string' }
           } } },
@@ -112,9 +115,19 @@ CRITICAL: NEVER write numbered citation markers such as [1], [4] or [4, 9] anywh
     const VALID_CATEGORIES = ['Macro', 'Equities', 'Fixed Income', 'Multi-Asset', 'Commodities', 'Wealth Strategy', 'Behavioural Finance', 'Risk Management', 'Trade Reviews'];
     const category = VALID_CATEGORIES.includes(result.category) ? result.category : 'Macro';
 
+    const proposals = (Array.isArray(result.cover_options) ? result.cover_options : []).slice(0, 2).map(option => ({
+      image_query: option?.image_query, image_subject: option?.image_subject,
+      headline: title, body: `${result.subtitle || ''} ${result.executive_summary || ''}`,
+    }));
+    const photo = await selectNewsletterPhoto(base44, proposals).catch(error => {
+      console.warn('Research note cover unavailable:', error);
+      return null;
+    });
+    const cover = photo && { id: photo.id, url: photo.url, title: photo.title, author: photo.author, license: photo.license, licenseUrl: photo.licenseUrl, sourceUrl: photo.sourceUrl, date: photo.date };
     const note = await base44.asServiceRole.entities.ResearchNote.create({
       title,
       slug,
+      ...(cover ? { hero_image_url: cover.url, cover_photo: cover } : {}),
       subtitle:               result.subtitle,
       category,
       tags:                   result.tags,
@@ -133,9 +146,9 @@ CRITICAL: NEVER write numbered citation markers such as [1], [4] or [4, 9] anywh
       is_premium:             false,
     });
 
-    return Response.json({ success: true, note_id: note.id, title: result.title, status: 'draft', review_required: true });
+    return Response.json({ success: true, note_id: note.id, title, status: note.status, review_required: true });
   } catch (error) {
     console.error('Research generation failed:', error);
     return Response.json({ error: 'Unable to process the request.' }, { status: 500 });
   }
-});
+}

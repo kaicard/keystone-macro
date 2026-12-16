@@ -12,7 +12,7 @@ export default async function(req) {
       $or: [
         { full_analysis: { $exists: false } },
         { full_analysis: null },
-        { is_top_story: true, 'full_analysis.photo_checked_at': { $exists: false } },
+        { is_top_story: true, 'full_analysis.photo': null, 'full_analysis.photo_selection_version': { $ne: 1 } },
       ],
       created_date: { $lt: new Date(Date.now() - 10 * 60000).toISOString() },
       slug: { $exists: true, $ne: '' },

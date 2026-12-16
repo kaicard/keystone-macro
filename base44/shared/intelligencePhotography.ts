@@ -1,4 +1,4 @@
-import { findPhotos } from './newsletterPhotography.ts';
+import { selectNewsletterPhoto } from './newsletterPhotography.ts';
 
 const SUBJECTS = [
   [/\b(Hormuz)\b/i, 'Strait of Hormuz', 'Strait of Hormuz'],
@@ -17,24 +17,17 @@ const SUBJECTS = [
   [/\b(French budget|French fiscal|France.*budget)\b/i, 'Palais Bourbon', 'Palais Bourbon National Assembly Paris'],
 ];
 
-export async function selectIntelligencePhoto(item) {
-  if (!item.is_top_story) return null;
-  const text = `${item.headline || ''} ${item.impact || ''}`;
-  const subject = SUBJECTS.find(([pattern]) => pattern.test(item.headline || ''))
-    || SUBJECTS.find(([pattern]) => pattern.test(item.impact || ''));
-  if (!subject) return null;
-  const [, name, query] = subject;
-  const photos = await findPhotos({ headline: `${text} ${name}`, image_subject: name, image_query: query }, new Set());
-  // Commons supplies the licensed image URL. Avoid a separate HEAD request,
-  // which can be throttled even when the photograph itself is available.
-  return photos.sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0] || null;
-}
-
-export async function withIntelligencePhoto(item, analysis) {
-  if (!item.is_top_story || analysis.photo_checked_at) return analysis;
-  const photo = await selectIntelligencePhoto(item).catch(error => {
-    console.warn('Optional intelligence photograph unavailable:', error.message);
+export async function withIntelligencePhoto(base44, item, analysis) {
+  if (!item.is_top_story || analysis.photo || analysis.photo_selection_version === 1) return analysis;
+  const body = `${item.impact || ''} ${item.desk_view || ''}`;
+  const options = (Array.isArray(analysis.cover_options) ? analysis.cover_options : []).slice(0, 2).map(option => ({
+    image_query: option?.image_query, image_subject: option?.image_subject, headline: item.headline, body,
+  }));
+  const subject = SUBJECTS.find(([pattern]) => pattern.test(item.headline || '')) || SUBJECTS.find(([pattern]) => pattern.test(body));
+  if (subject) options.push({ headline: `${item.headline} ${subject[1]}`, image_subject: subject[1], image_query: subject[2] });
+  const photo = await selectNewsletterPhoto(base44, options).catch(error => {
+    console.warn('Intelligence cover unavailable:', error);
     return null;
   });
-  return { ...analysis, photo, photo_checked_at: new Date().toISOString() };
+  return { ...analysis, photo, photo_selection_version: 1, photo_checked_at: new Date().toISOString() };
 }

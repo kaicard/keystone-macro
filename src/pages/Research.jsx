@@ -53,6 +53,7 @@ function NoteCard({ note, viewMode, delay, onClick }) {
       onClick={onClick}
     >
       <div className="flex-1 flex flex-col">
+        {note.cover_photo?.url && <img src={note.cover_photo.url} alt={note.cover_photo.title} loading="lazy" decoding="async" className="mb-4 aspect-[2/1] w-full object-cover" onError={event => { event.currentTarget.hidden = true; }} />}
         <div className="flex items-center gap-2 mb-3 flex-wrap">
           <Badge variant="outline" className={`text-xs ${categoryColors[note.category] || 'bg-muted text-muted-foreground'}`}>
             {note.category}

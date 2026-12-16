@@ -40,6 +40,39 @@
       "type": "string",
       "description": "Hero image URL"
     },
+    "cover_photo": {
+      "type": "object",
+      "description": "Licensed editorial cover photograph and attribution",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "licenseUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceUrl": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        }
+      }
+    },
     "executive_summary": {
       "type": "string",
       "description": "Executive summary"

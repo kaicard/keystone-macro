@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
+import { canReadOwnerInsights, readOwnerInsights } from '../../shared/ownerInsights.ts';
 import { getCaller, signInRequired, limitRequests } from '../../shared/requestSecurity.ts';
 
 // System prompts live here so the client never builds the LLM prompt itself.
@@ -75,20 +76,27 @@ export default async function (req: Request): Promise<Response> {
     if (message.length > 12000 || JSON.stringify(body.history || []).length > 60000) {
       return Response.json({ error: 'Message or conversation is too long.' }, { status: 400 });
     }
+    const insightsRequest = mode === 'analyst' && /^\/insights(?:\s|$)/i.test(message);
+    if (insightsRequest && !canReadOwnerInsights(user)) {
+      return Response.json({ error: 'Private insights are available only to the site owner.' }, { status: 403 });
+    }
     const limited = await limitRequests(base44, user, 'chat', { minute: 15, day: 200 });
     if (limited) return limited;
     const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const history = buildHistory(body?.history);
     const historyBlock = history ? `HISTORY:\n${history}\n\n` : '';
 
-    const prompt = mode === 'widget'
+    const insights = insightsRequest ? await readOwnerInsights(base44) : null;
+    const prompt = insights
+      ? `${HOUSE_STYLE}\nSummarise only these verified, read-only aggregate counts for the site owner: ${JSON.stringify(insights)}. Free and paid subscriptions may overlap; do not add them as unique subscribers. No past subscriber counts or website traffic data are available. Do not infer trends, consistency, conversion, revenue, or reasons behind the counts. Do not imply access to Base44 Analytics.\nOwner question: ${message.replace(/^\/insights\s*/i, '') || 'Summarise my admin insights.'}`
+      : mode === 'widget'
       ? `${WIDGET_PROMPT.replace('{{today}}', today)}\n\n${historyBlock}USER: ${message}\n\nRespond concisely as the Keystone Macro analyst. 2-4 sentences max unless the question requires more depth.`
       : `${ANALYST_PROMPT}\n\nToday is ${today}.\n\n${historyBlock}USER: ${message}\n\nRespond concisely. Prioritise signal over length.`;
 
     const response = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt,
       model: 'gemini_3_flash',
-      add_context_from_internet: mode === 'widget',
+      add_context_from_internet: !insightsRequest && mode === 'widget',
     });
 
     return Response.json({ reply: extractReply(response) });

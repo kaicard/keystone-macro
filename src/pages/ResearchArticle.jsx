@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import useResearchArticle from '@/hooks/useResearchArticle';
 import ArticleLoadState from '@/components/research/ArticleLoadState';
 import ResearchPaperHeader from '@/components/research/ResearchPaperHeader';
+import IntelligencePhoto from '@/components/research/IntelligencePhoto';
 import ResearchPaperBody from '@/components/research/ResearchPaperBody';
 import ResearchPaperClosing from '@/components/research/ResearchPaperClosing';
 import ResearchPaperRelated from '@/components/research/ResearchPaperRelated';
@@ -26,6 +27,7 @@ export default function ResearchArticle() {
   return <div className="research-paper-shell">
     <article className="research-paper">
       <ResearchPaperHeader note={note} copied={copied} onShare={handleShare} />
+      {note.cover_photo?.url && <IntelligencePhoto photo={note.cover_photo} />}
       <ResearchPaperBody note={note} photos={researchPaperPhotos(note)} />
       <ResearchPaperClosing note={note} />
       <ResearchPaperRelated related={related} />

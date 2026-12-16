@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
+import { selectNewsletterPhoto, newsletterPhotoHtml } from '../../shared/newsletterPhotography.ts';
 
 // ─── Fetch real snapshot data via v8 chart endpoint ────────────────────────────
 async function fetchSnapshotData() {
@@ -97,7 +98,7 @@ function snapRow(m, isLast) {
   </tr>`;
 }
 
-function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, premiumItems }) {
+function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, premiumItems, photo }) {
   const ACCENTS = ['#d97706','#3b82f6','#8b5cf6','#10b981','#f43f5e'];
   const snap = (marketSnapshot || []).slice(0, 5);
   const snapshotRows = snap.map((m, i) => snapRow(m, i === snap.length - 1)).join('');
@@ -119,7 +120,7 @@ function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, pr
           <div style="font-size:14px;color:#475569;line-height:1.9;">${bodyHtml}</div>
         </div>
       </div>
-    </td></tr>`;
+    </td></tr>${photo?.sectionIndex === i ? newsletterPhotoHtml(photo) : ''}`;
   }).join('');
 
   const premiumTeaserHtml = (premiumItems || []).length === 0 ? '' : `<tr><td style="padding:0 0 16px 0;">
@@ -242,7 +243,7 @@ function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, pr
 </html>`;
 }
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
 
@@ -260,7 +261,10 @@ Deno.serve(async (req) => {
     // Test sends are restricted to the caller's own address, so this endpoint
     // can never relay mail to an arbitrary third party.
     const requestedTestEmail = body.test_email || null;
-    const testEmail = requestedTestEmail && requestedTestEmail === user.email ? requestedTestEmail : null;
+    if (requestedTestEmail && requestedTestEmail !== user.email) {
+      return Response.json({ error: 'Test emails can only be sent to your own address.' }, { status: 400 });
+    }
+    const testEmail = requestedTestEmail;
 
     const now = new Date();
     const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -324,12 +328,12 @@ Write 4 sections summarising the BIGGEST macro and market themes of THIS WEEK. P
 No URLs, no emojis. Write authoritatively but accessibly - not as dense as a premium note. Each body is 3-4 sentences. Use the real data above for any specific numbers.
 
 Return JSON:
-- sections: array of 4 objects each with: label, headline (specific to this week), body (3-4 sentences, weekly recap)`,
+- sections: array of 4 objects each with: label, headline (specific to this week), body (3-4 sentences, weekly recap), image_subject (a concrete institution, place, company or piece of infrastructure named verbatim in this section), image_query (a short Wikimedia Commons search for a photograph of that same subject; name the city or country when relevant). Prefer wide editorial photographs of real places and objects, not logos, coins or generic skylines.`,
         add_context_from_internet: true,
         response_json_schema: {
           type: 'object',
           properties: {
-            sections: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, headline: { type: 'string' }, body: { type: 'string' } } } }
+            sections: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, headline: { type: 'string' }, body: { type: 'string' }, image_subject: { type: 'string' }, image_query: { type: 'string' } } } }
           }
         }
       })
@@ -355,19 +359,24 @@ Return JSON:
     const marketSnapshot = realSnapshot;
     const sections = sectionsRes.sections || [];
 
-    const htmlBody = buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, premiumItems });
+    const photo = await selectNewsletterPhoto(base44, sections, { remember: !testEmail }).catch(error => {
+      console.warn('Weekly newsletter photo unavailable:', error);
+      return null;
+    });
+    const htmlBody = buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, premiumItems, photo });
 
     let sent = 0;
     const skipped = [];
     for (const recipient of recipients) {
       try {
-        await base44.asServiceRole.integrations.Core.SendEmail({
+        const delivery = await base44.asServiceRole.integrations.Core.SendEmail({
           to: recipient.email,
           from_name: 'Keystone Macro',
           subject: `Keystone Macro Weekly - ${subject}`,
           body: htmlBody,
         });
-        sent++;
+        if (delivery?.success === false) skipped.push(recipient.email);
+        else sent++;
       } catch (_) {
         // Non-registered users can't receive via SendEmail - they'll read on-site
         skipped.push(recipient.email);
@@ -379,4 +388,4 @@ Return JSON:
     console.error('Weekly newsletter failed:', error);
     return Response.json({ error: 'Unable to process the request.' }, { status: 500 });
   }
-});
+}

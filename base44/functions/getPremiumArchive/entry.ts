@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
     const editions = await base44.asServiceRole.entities.NewsletterEdition.filter({ status: 'published' }, '-publish_date', 100);
     return Response.json({
       active: true,
-      editions: (editions || []).map(({ body, ...rest }) => rest),
+      editions: (editions || []).map(({ body, editorial_photo, ...rest }) => rest),
     });
   } catch (error) {
     console.error('Archive request failed:', error);

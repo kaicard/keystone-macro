@@ -13,6 +13,7 @@ import KeystoneIcon from '@/components/ailab/KeystoneIcon';
 import ChatHistorySidebar from '@/components/ailab/ChatHistorySidebar';
 import useReplyReveal from '@/components/ailab/useReplyReveal';
 import WeeklyChatSuggestions from '@/components/ailab/WeeklyChatSuggestions';
+import OwnerInsightsShortcut from '@/components/ailab/OwnerInsightsShortcut';
 
 // ─── Analyst Chat ────────────────────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ function makeTitle(text) {
 }
 
 export default function KeystoneAI() {
-  const { isAuthenticated, navigateToLogin } = useAuth();
+  const { user, isAuthenticated, navigateToLogin } = useAuth();
   const queryClient = useQueryClient();
 
   const [messages, setMessages] = useState([]);
@@ -40,7 +41,7 @@ export default function KeystoneAI() {
   }, [messages, loading]);
 
   const { data: conversations = [], isLoading: loadingConvos } = useQuery({
-    queryKey: ['chatConversations'],
+    queryKey: ['chatConversations', user?.id],
     queryFn: () => base44.entities.ChatConversation.list('-updated_date', 50),
     enabled: isAuthenticated,
   });
@@ -56,7 +57,7 @@ export default function KeystoneAI() {
       });
       setActiveId(created.id);
     }
-    queryClient.invalidateQueries({ queryKey: ['chatConversations'] });
+    queryClient.invalidateQueries({ queryKey: ['chatConversations', user?.id] });
   };
 
   const sendMessage = async (text) => {
@@ -109,7 +110,7 @@ export default function KeystoneAI() {
     try {
       await base44.entities.ChatConversation.delete(id);
       if (id === activeId) handleNewChat();
-      queryClient.invalidateQueries({ queryKey: ['chatConversations'] });
+      queryClient.invalidateQueries({ queryKey: ['chatConversations', user?.id] });
     } catch (err) {
       console.error('Delete failed:', err);
     }
@@ -162,7 +163,7 @@ export default function KeystoneAI() {
             </div>
           </motion.div>
 
-          <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-6" style={{ minHeight: 'calc(100vh - 230px)' }}>
+          <div className="session-record-block flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-6" style={{ minHeight: 'calc(100vh - 230px)' }}>
             <div className="flex items-center justify-between gap-3 border-b border-border pb-4 mb-6">
               <p className="text-xs font-medium text-muted-foreground">Research conversation</p>
               {isAuthenticated && messages.length > 0 && (
@@ -181,6 +182,7 @@ export default function KeystoneAI() {
                   <h2 className="font-display text-2xl font-semibold mb-2">Ask the Desk</h2>
                   <p className="text-muted-foreground mb-6 max-w-md text-sm">Ask about markets, policy, positioning, or portfolio construction.</p>
                   <WeeklyChatSuggestions onSelect={sendMessage} />
+                  <OwnerInsightsShortcut user={user} onSelect={sendMessage} disabled={loading} />
                 </motion.div>
               ) : (
                 <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden space-y-8 pb-6 pr-1 sm:pr-3" style={{ maxHeight: 'calc(100dvh - 380px)' }} aria-live="polite" aria-busy={loading}>

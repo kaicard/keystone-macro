@@ -7,6 +7,8 @@ import remarkGfm from 'remark-gfm';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import PageBackground from '@/components/layout/PageBackground';
+import IntelligencePhoto from '@/components/research/IntelligencePhoto';
+import { useAuth } from '@/lib/AuthContext';
 
 const markdownComponents = {
   h2: ({ children }) => <h2 className="font-display text-2xl font-semibold mt-10 mb-3 text-foreground">{children}</h2>,
@@ -23,8 +25,9 @@ const markdownComponents = {
 
 export default function NewsletterEdition() {
   const { slug } = useParams();
+  const { user } = useAuth();
   const { data, isLoading } = useQuery({
-    queryKey: ['premium-edition', slug],
+    queryKey: ['premium-edition', slug, user?.id],
     queryFn: async () => {
       try {
         return (await base44.functions.invoke('getPremiumArchive', { slug }))?.data || {};
@@ -86,7 +89,12 @@ export default function NewsletterEdition() {
           <div className="rounded-xl border border-border/40 bg-card/40 px-4 py-3 mb-8 text-xs leading-relaxed text-muted-foreground">{edition.market_summary}</div>
         )}
 
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{edition.body || ''}</ReactMarkdown>
+        {edition.editorial_photo ? (edition.body || '').split('\n\n---\n\n').map((section, index) => (
+          <section key={index} className={index ? 'mt-8 border-t border-border/40' : undefined}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{section}</ReactMarkdown>
+            {edition.editorial_photo.sectionIndex === index && <IntelligencePhoto photo={edition.editorial_photo} />}
+          </section>
+        )) : <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{edition.body || ''}</ReactMarkdown>}
 
         <p className="mt-12 pt-6 border-t border-border/30 text-xs text-muted-foreground/50">Illustrative research and educational analysis only. Not financial advice.</p>
       </article>

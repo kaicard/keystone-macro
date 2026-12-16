@@ -29,6 +29,7 @@ const ANALYSIS_SCHEMA = {
     },
     what_to_watch: { type: 'array', items: { type: 'string' } },
     risks_to_view: { type: 'string' },
+    cover_options: { type: 'array', items: { type: 'object', properties: { image_subject: { type: 'string' }, image_query: { type: 'string' } } } },
   },
 };
 
@@ -49,10 +50,10 @@ export default async function (req) {
 
     if (item.full_analysis) {
       let analysis = item.full_analysis;
-      if (item.is_top_story && !analysis.photo_checked_at) {
+      if (item.is_top_story && !analysis.photo && analysis.photo_selection_version !== 1) {
         const caller = await getCaller(base44);
         if (caller?.role === 'admin') {
-          analysis = await withIntelligencePhoto(item, analysis);
+          analysis = await withIntelligencePhoto(base44, item, analysis);
           await base44.entities.IntelligenceItem.update(item.id, { full_analysis: analysis });
         }
       }
@@ -93,6 +94,7 @@ Return exactly these fields:
 - scenarios: three fields, base_case, upside and downside. Each 2 to 3 sentences describing how the situation could plausibly develop over the next one to three months and what it would mean for markets.
 - what_to_watch: 4 to 6 specific instruments, data releases or events to monitor next.
 - risks_to_view: 1 paragraph on what would invalidate this read.
+${item.is_top_story ? '- cover_options: up to two distinct subjects named verbatim in THE DEVELOPMENT headline, quick desk read or impact text. Each entry has image_subject (the exact name of the relevant institution, company, place or infrastructure) and image_query (a short Wikimedia Commons photograph search for that subject, with city or country if relevant). No generic finance stock imagery, URLs or invented photo titles.' : ''}
 
 EDITORIAL RULES
 - British English. Sharp, analytical, no filler, no marketing language.
@@ -106,7 +108,7 @@ ${HOUSE_STYLE}
       add_context_from_internet: true,
       response_json_schema: ANALYSIS_SCHEMA,
     });
-    const analysis = await withIntelligencePhoto(item, draftAnalysis);
+    const analysis = await withIntelligencePhoto(base44, item, draftAnalysis);
 
     await base44.asServiceRole.entities.IntelligenceItem.update(item.id, {
       full_analysis: analysis,

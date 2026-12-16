@@ -174,6 +174,9 @@ function IntelligenceItem({ item, index }) {
           <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground/35 transition-transform ${expanded ? 'rotate-180' : ''}`} />
         </div>
       </button>
+      {item.is_top_story && item.full_analysis?.photo?.url && (
+        <div className="px-10 sm:px-12"><IntelligencePhoto photo={item.full_analysis.photo} compact /></div>
+      )}
 
       <AnimatePresence initial={false}>
         {expanded && (
@@ -186,7 +189,6 @@ function IntelligenceItem({ item, index }) {
           >
             <div className="grid gap-6 px-10 pb-6 sm:px-12 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-10">
               <div className="space-y-5">
-                {item.is_top_story && <IntelligencePhoto photo={item.full_analysis?.photo} compact />}
                 {impact && (
                   <div>
                     <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/45">Market impact</p>

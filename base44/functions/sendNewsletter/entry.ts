@@ -452,7 +452,8 @@ export default async function(req) {
         })
         .filter(Boolean);
       const sectionBlocks = parseStoredBody(ed.body)
-        .map((s, i) => sectionCardHtml({ label: s.label, headline: s.headline, body: s.body, callout: s.callout, accent: SECTION_ACCENTS[i % SECTION_ACCENTS.length] }))
+        .map((s, i) => sectionCardHtml({ label: s.label, headline: s.headline, body: s.body, callout: s.callout, accent: SECTION_ACCENTS[i % SECTION_ACCENTS.length] })
+          + (ed.editorial_photo?.sectionIndex === i ? newsletterPhotoHtml(ed.editorial_photo) : ''))
         .join('');
       const htmlBody = buildEmailHtml({ subject: ed.title, editionLabel: label, dateStr, marketSnapshot, sectionBlocks, footerNote: '', spotlightHtml: '', isMorning });
 
@@ -564,7 +565,7 @@ STRICT RULES:
 3. No emojis.
 4. Write like a senior Goldman Sachs analyst - sharp, specific, authoritative.
 
-Write EXACTLY 6 sections covering the most important stories today. Pick from DIVERSE categories - never more than 1 section per category, and avoid defaulting to equities as the lead. M&A, geopolitics, commodities, central bank decisions, FX moves, tech regulation, credit, emerging markets - whatever genuinely matters today. For EXACTLY 2 sections (most significant price movement) provide chart_config. For EXACTLY 2 sections (narrative/context matters more) suggest a real illustrative photograph using image_query and image_subject. The remaining 2 have neither.
+Write EXACTLY 6 sections covering the most important stories today. Pick from DIVERSE categories - never more than 1 section per category, and avoid defaulting to equities as the lead. M&A, geopolitics, commodities, central bank decisions, FX moves, tech regulation, credit, emerging markets - whatever genuinely matters today. For EXACTLY 2 sections (most significant price movement) provide chart_config. For each section suggest a real illustrative photograph using image_query and image_subject, so the editor can choose one strong fit for the edition.
 
 Return JSON:
 - sections: array of 6 objects, each with:
@@ -573,7 +574,7 @@ Return JSON:
   - body: 4-5 dense sentences with exact tickers, levels, % moves, named people/companies
   - callout: 1 forward-looking sentence - specific upcoming catalyst
   - chart_config (ONLY for 2 sections with most price movement): { yahoo_symbol, title, caption }
-  - image_query (ONLY for 2 narrative sections): a short, specific Wikimedia Commons photo search naming the actual institution, company, infrastructure, product or location discussed in THIS section. Include the correct country or city where material. Examples: "Eccles Building Washington", "Bank of England London", "TSMC semiconductor factory Taiwan", "Port of Shanghai container terminal". No URLs or invented photo titles. Never pick a subject just because it fits today's weekday pillar or a broad asset class. For sovereign bonds, use the relevant treasury or central bank, NOT housing models, coins or a generic skyline.
+  - image_query (for each section): a short, specific Wikimedia Commons photo search naming the actual institution, company, infrastructure, product or location discussed in THIS section. Include the correct country or city where material. Examples: "Eccles Building Washington", "Bank of England London", "TSMC semiconductor factory Taiwan", "Port of Shanghai container terminal". No URLs or invented photo titles. Never pick a subject just because it fits today's weekday pillar or a broad asset class. For sovereign bonds, use the relevant treasury or central bank, NOT housing models, coins or a generic skyline.
   - image_subject (alongside image_query): the exact concrete subject name copied from this section's headline or body, which MUST also appear in the photograph's title or description. Never suggest a subject absent from the section. These are illustrative archive photos, NOT evidence of today's event. Prefer different subjects across editions.`,
         add_context_from_internet: true,
         response_json_schema: {
@@ -616,7 +617,7 @@ Return JSON:
     }
     let photo = null;
     try {
-      photo = await selectNewsletterPhoto(base44, sections.map((s, i) => i === chartSectionIdx ? { ...s, image_query: null } : s));
+      photo = await selectNewsletterPhoto(base44, sections);
     } catch (error) {
       console.warn('Newsletter photo omitted:', error.message);
     }
@@ -644,13 +645,14 @@ Return JSON:
     const errors = [];
     for (const subscriber of subscribers) {
       try {
-        await base44.asServiceRole.integrations.Core.SendEmail({
+        const delivery = await base44.asServiceRole.integrations.Core.SendEmail({
           to: subscriber.email,
           from_name: 'Keystone Macro',
           subject: `The Keystone Macro Brief - ${subject}`,
           body: htmlBody,
         });
-        sent++;
+        if (delivery?.success === false) errors.push({ email: subscriber.email, error: 'Unable to send newsletter.' });
+        else sent++;
       } catch (err) {
         console.error('Newsletter delivery failed:', err);
         errors.push({ email: subscriber.email, error: 'Unable to send newsletter.' });
@@ -674,6 +676,7 @@ Return JSON:
       }).join(' · '),
       body: sections.map(s => `## ${prettyLabel(s.label || '')}: ${s.headline}\n\n${s.body}${s.callout ? `\n\n> ${s.callout}` : ''}`).join('\n\n---\n\n'),
       tags: sections.map(s => s.label),
+      ...(photo ? { editorial_photo: photo } : {}),
     };
     const existingEditions = await base44.asServiceRole.entities.NewsletterEdition.filter({ slug: todaySlug });
     if (existingEditions?.length > 0) {
