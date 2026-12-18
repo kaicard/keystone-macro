@@ -100,78 +100,43 @@ export default async function(req) {
     };
     const bySource = new Map(recentItems.filter(i => i.source_url).map(i => [sourceKey(i.source_url), i]));
 
-    // ── Scan all topics one at a time to avoid rate limits ───────────────────
-    const TOPIC_SCHEMA = {
-      type: 'object',
-      properties: {
-        stories: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              headline:      { type: 'string' },
-              sentiment:     { type: 'string' },
-              impact:        { type: 'string' },
-              desk_view:     { type: 'string' },
-              what_to_watch: { type: 'string' },
-              published_at:  { type: 'string' },
-              source_name:   { type: 'string' },
-              source_url:    { type: 'string' },
-              is_breaking:   { type: 'boolean' },
-              beat:          { type: 'string', enum: TOPICS.map(topic => topic.beat) },
-            }
-          }
-        }
-      }
-    };
-
-    const scanTopic = async (topic, priorityOnly = false) => {
-      const since = priorityOnly ? priorityCutoff : cutoffISO;
-      const coverage = priorityOnly ? `all beats: ${TOPICS.map(t => `${t.name} (${t.beat})`).join(', ')}` : topic.name;
-      try {
-        const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
-          model: 'gemini_3_flash',
-          add_context_from_internet: true,
-          prompt: `You are the news desk editor at Keystone Macro - a Bloomberg/FT-calibre institutional intelligence platform.
-
+    // One web-grounded request per run: protect all-beat Priority coverage,
+    // while focusing routine coverage on the same rotating beats as before.
+    const beatList = topics => topics.map(t => `${t.name} (${t.beat})`).join(', ');
+    const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
+      add_context_from_internet: true,
+      prompt: `You are the news desk editor at Keystone Macro, an institutional intelligence publication.
 Today is ${londonDate}, ${londonTime} London time.
 
-Search the web RIGHT NOW for up to ${priorityOnly ? '6' : '3'} genuinely new developments across ${coverage}.
-1. Only include stories first reported after ${since}. Exclude recycled stories, previews and speculation. Verify the source's exact publication time and timezone; do not infer midnight, 06:00, or the current time.
-2. Each story requires a direct HTTPS article or release URL, a named source and a specific development. Prefer first-hand releases. Return an empty array if no story qualifies.
-3. ${priorityOnly ? 'Include only confirmed surprises or market-moving events. Return a beat using the keys supplied above, and mark is_breaking true. Do not fill a quota.' : 'Do not label scheduled expectations or routine commentary as breaking.'}
-4. ${HOUSE_STYLE}
+Run two editorial passes within this single web search, in this order:
+1. PRIORITY: Search all beats (${beatList(TOPICS)}) for up to six confirmed market-moving surprises first reported after ${priorityCutoff}. These qualify for Priority even outside today's rotating beats. Examples: central bank surprises, major policy shifts, geopolitical escalations and significant data shocks. Mark these is_breaking: true. Do not fill a quota or promote scheduled expectations or routine commentary.
+2. REGULAR: Search the rotating beats (${beatList(runTopics)}) for up to six other genuinely new, material developments first reported after ${cutoffISO}. Aim for breadth across those beats, with no more than three per beat. Mark these is_breaking: false. Do not repeat Priority stories.
 
-For each confirmed story return:
-- headline: original 15-word max headline with a specific fact
-- sentiment: positive / negative / neutral
-- impact: 1 precise sentence - what the market implication is RIGHT NOW
-- desk_view: 2-3 sentences - the development, why it matters structurally, what it means for positioning
-- what_to_watch: 2 specific instruments or data points to monitor next (e.g. "GBPUSD, 2Y Gilt yield")
-- published_at: ISO timestamp with explicit timezone shown by the source (must be after ${since})
-- source_name: publication or primary-source organisation
-- source_url: direct HTTPS URL to the source page
-- is_breaking: ONLY mark true if this is a genuinely market-moving, unexpected, or rare event - a central bank surprise, major policy shift, geopolitical escalation, or significant data shock. Expect at most 1 in 5 stories to qualify.`,
-          response_json_schema: TOPIC_SCHEMA,
-        });
-        return { topic, stories: result?.stories || [] };
-      } catch (_) {
-        return { topic, stories: [] };
-      }
-    };
+For both passes, require a direct HTTPS article or release URL, a named source and an exact source publication time with explicit timezone. Prefer first-hand releases. Do not infer midnight, 06:00, or the current time. Exclude recycled stories, previews and speculation. Return an empty stories array when nothing qualifies. Put Priority stories first.
+${HOUSE_STYLE}
 
-    const priority = await scanTopic(null, true);
-    const results = [];
-    for (const topic of runTopics) {
-      results.push(await scanTopic(topic));
-    }
-    const isBreaking = story => story.is_breaking === true || story.is_breaking === 'true';
-    const priorityStories = priority.stories.flatMap(story => {
-      const topic = TOPICS.find(t => t.beat === story.beat);
-      return topic && isBreaking(story) ? [{ topic, story }] : [];
+For each story return: beat (use the supplied key), is_breaking, headline (original, factual and no more than 15 words), sentiment (positive/negative/neutral), impact (one precise sentence), desk_view (2–3 sentences on the development and positioning implications), what_to_watch (two specific instruments or data points), published_at (ISO timestamp with explicit timezone), source_name and source_url.`,
+      response_json_schema: {
+        type: 'object', properties: {
+          stories: { type: 'array', items: {
+            type: 'object', properties: {
+              headline: { type: 'string' }, sentiment: { type: 'string' }, impact: { type: 'string' },
+              desk_view: { type: 'string' }, what_to_watch: { type: 'string' }, published_at: { type: 'string' },
+              source_name: { type: 'string' }, source_url: { type: 'string' }, is_breaking: { type: 'boolean' },
+              beat: { type: 'string', enum: TOPICS.map(topic => topic.beat) },
+            }, required: ['headline', 'beat', 'is_breaking', 'published_at', 'source_name', 'source_url'],
+          } },
+        }, required: ['stories'],
+      },
     });
-    const regularStories = results.flatMap(({ topic, stories }) => stories.map(story => ({ topic, story })));
-    const candidates = [...priorityStories, ...regularStories];
+    const isBreaking = story => story.is_breaking === true;
+    const regularBeats = new Set(runTopics.map(topic => topic.beat));
+    const candidates = (Array.isArray(result?.stories) ? result.stories.slice(0, 12) : []).flatMap(story => {
+      const topic = TOPICS.find(t => t.beat === story?.beat);
+      if (!topic) return [];
+      if (isBreaking(story) ? !(Date.parse(story.published_at) >= Date.parse(priorityCutoff)) : !regularBeats.has(topic.beat)) return [];
+      return [{ topic, story }];
+    });
     candidates.sort((a, b) => Number(isBreaking(b.story)) - Number(isBreaking(a.story)) || Date.parse(b.story.published_at) - Date.parse(a.story.published_at));
     const cappedStories = candidates.filter(({ story }) => story.headline?.length >= 10);
 
