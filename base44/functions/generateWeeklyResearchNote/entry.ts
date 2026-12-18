@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
-import { selectNewsletterPhoto } from '../../shared/newsletterPhotography.ts';
+import { findResearchCover } from '../../shared/requiredEditorialPhoto.ts';
 
 // Safety net: the model occasionally still emits bare numbered citation markers
 // such as "[4]" or "[4, 9]". They have no reference list to point at, so strip
@@ -115,19 +115,14 @@ CRITICAL: NEVER write numbered citation markers such as [1], [4] or [4, 9] anywh
     const VALID_CATEGORIES = ['Macro', 'Equities', 'Fixed Income', 'Multi-Asset', 'Commodities', 'Wealth Strategy', 'Behavioural Finance', 'Risk Management', 'Trade Reviews'];
     const category = VALID_CATEGORIES.includes(result.category) ? result.category : 'Macro';
 
-    const proposals = (Array.isArray(result.cover_options) ? result.cover_options : []).slice(0, 2).map(option => ({
-      image_query: option?.image_query, image_subject: option?.image_subject,
-      headline: title, body: `${result.subtitle || ''} ${result.executive_summary || ''}`,
-    }));
-    const photo = await selectNewsletterPhoto(base44, proposals).catch(error => {
+    const cover = await findResearchCover(base44, { ...result, title }, Array.isArray(result.cover_options) ? result.cover_options : []).catch(error => {
       console.warn('Research note cover unavailable:', error);
       return null;
     });
-    const cover = photo && { id: photo.id, url: photo.url, title: photo.title, author: photo.author, license: photo.license, licenseUrl: photo.licenseUrl, sourceUrl: photo.sourceUrl, date: photo.date };
     const note = await base44.asServiceRole.entities.ResearchNote.create({
       title,
       slug,
-      ...(cover ? { hero_image_url: cover.url, cover_photo: cover } : {}),
+      ...(cover || {}),
       subtitle:               result.subtitle,
       category,
       tags:                   result.tags,
@@ -138,7 +133,7 @@ CRITICAL: NEVER write numbered citation markers such as [1], [4] or [4, 9] anywh
       what_would_change_mind: stripCitations(result.what_would_change_mind),
       read_time_minutes:      result.read_time_minutes,
       publish_date:           publishDate,
-      status:                 'published',
+      status:                 cover ? 'published' : 'draft',
       ai_assisted:            true,
       review_status:          'unreviewed',
       sources:                (result.sources || []).filter(s => /^https:\/\//i.test(s.url || '')),

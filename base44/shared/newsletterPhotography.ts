@@ -67,12 +67,14 @@ export async function findPhotos(section, excluded) {
     const meta = info?.extmetadata || {};
     const title = plain(meta.ObjectName?.value || page.title.replace(/^File:/, ''));
     const description = plain(meta.ImageDescription?.value);
-    const searchable = words(`${page.title} ${title} ${description}`);
+    const searchable = ` ${words(`${page.title} ${title}`).join(' ')} `;
+    const described = ` ${words(description).join(' ')} `;
     const license = plain(meta.LicenseShortName?.value);
     const author = plain(meta.Artist?.value);
     if (!info || excluded.has(page.title) || info.mime !== 'image/jpeg' || info.width < 800 || info.width / info.height < 1.15 || info.width / info.height > 2.6) return [];
     if (!/^(CC BY(?:-SA)? [1-4]\.0|CC0(?: 1\.0)?|Public domain)$/i.test(license) || !author || plain(meta.Restrictions?.value)) return [];
-    if (!subject.every(word => searchable.includes(word))) return [];
+    const subjectPhrase = ` ${subject.join(' ')} `;
+    if (!searchable.includes(subjectPhrase) && !described.trimStart().startsWith(subjectPhrase.trimStart())) return [];
     if (/\b(cartoon|diagram|illustration|rendering|rendered|model houses|logo|montage|collage|map|banknotes?|coins?|generated)\b/i.test(`${page.title} ${title} ${description}`)) return [];
     const url = trustedUrl(info.thumburl || info.url, ['upload.wikimedia.org', 'thumb.wikimedia.org']);
     const sourceUrl = trustedUrl(info.descriptionurl, ['commons.wikimedia.org']);

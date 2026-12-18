@@ -26,6 +26,7 @@
 .research-paper .paper-executive p{font-size:18px;line-height:1.85;margin:14px 0 0;color:var(--paper-ink)}
 .research-paper figure{margin:0}
 .research-paper .paper-figure img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;filter:saturate(.7);border:1px solid var(--paper-border)}
+@media(min-width:1024px){.research-paper .paper-figure img{aspect-ratio:5/3}}
 .research-paper .paper-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:24px;margin-top:52px;padding-top:30px;border-top:1px solid var(--paper-border)}
 .research-paper .paper-number{font-size:12px;letter-spacing:.14em;color:var(--paper-accent);font-weight:600;padding-top:14px}
 .research-paper .paper-column{max-width:760px;min-width:0}

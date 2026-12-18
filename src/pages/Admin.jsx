@@ -24,10 +24,32 @@ function ResearchForm({ note, onSave, onClose }) {
     publish_date: new Date().toISOString().split('T')[0]
   });
   const [tagInput, setTagInput] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
-  const handleSave = () => {
-    onSave(form);
-    onClose();
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveError('');
+    try {
+      let data = form;
+      if (form.status === 'published' && !form.cover_photo?.url) {
+        if (form.hero_image_url?.trim()) {
+          const url = new URL(form.hero_image_url.trim());
+          if (url.protocol !== 'https:') throw new Error('Use a valid HTTPS cover image URL.');
+          data = { ...form, hero_image_url: url.href };
+        } else {
+          const { title, subtitle, executive_summary, body } = form;
+          const response = await base44.functions.invoke('prepareEditorialCover', { note: { title, subtitle, executive_summary, body } });
+          data = { ...form, ...response.data };
+        }
+      }
+      await onSave(data);
+      onClose();
+    } catch (error) {
+      setSaveError(error.response?.data?.error || error.message || 'Could not save the research note.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const addTag = () => {
@@ -123,7 +145,13 @@ function ResearchForm({ note, onSave, onClose }) {
           ))}
         </div>
       </div>
-      <Button onClick={handleSave} className="w-full">Save Research Note</Button>
+      {!form.cover_photo?.url && <div className="space-y-2">
+        <Label htmlFor="research-cover" className="text-xs">Cover photo URL</Label>
+        <Input id="research-cover" type="url" value={form.hero_image_url || ''} onChange={e => setForm({ ...form, hero_image_url: e.target.value })} />
+        <p className="text-xs text-muted-foreground">Use a relevant photo you have permission to publish, or leave blank to find a licensed photo when publishing.</p>
+      </div>}
+      {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+      <Button onClick={handleSave} disabled={saving} className="w-full">{saving ? 'Saving…' : 'Save Research Note'}</Button>
     </div>
   );
 }
@@ -193,11 +221,11 @@ export default function Admin() {
     return <Navigate to="/" replace />;
   }
 
-  const handleSave = (data) => {
+  const handleSave = async (data) => {
     if (editingNote?.id) {
-      updateNote.mutate({ id: editingNote.id, data });
+      await updateNote.mutateAsync({ id: editingNote.id, data });
     } else {
-      createNote.mutate(data);
+      await createNote.mutateAsync(data);
     }
     setEditingNote(null);
   };

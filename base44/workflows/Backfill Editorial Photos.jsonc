@@ -1,0 +1,46 @@
+{
+  "description": "Adds relevant licensed photographs to existing published research notes and premium newsletter editions that lack one. Leaves existing photos and editorial copy unchanged.",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "backfill_editorial_photos",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "add_missing_photos": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "prepareEditorialCover",
+            "args": {
+              "backfill": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Add missing archive photos"
+          }
+        }
+      }
+    ]
+  },
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": 20,
+      "interval_unit": "minutes",
+      "interval_anchor": null,
+      "ends_type": "after_count",
+      "ends_on_date": null,
+      "ends_after_count": 90
+    }
+  },
+  "name": "Backfill Editorial Photos"
+}

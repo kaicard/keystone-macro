@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
 import { selectNewsletterPhoto, newsletterPhotoHtml } from '../../shared/newsletterPhotography.ts';
+import { findRequiredEditorialPhoto } from '../../shared/requiredEditorialPhoto.ts';
 
 // ─── Prettify label ────────────────────────────────────────────────────────────
 function prettyLabel(raw) {
@@ -451,9 +452,13 @@ export default async function(req) {
           return m ? { label: m[1].trim(), value: m[2].trim(), change: m[3].trim() } : null;
         })
         .filter(Boolean);
-      const sectionBlocks = parseStoredBody(ed.body)
+      const sections = parseStoredBody(ed.body);
+      const photo = ed.editorial_photo?.url ? ed.editorial_photo : await findRequiredEditorialPhoto(base44, sections);
+      if (!photo) return Response.json({ error: 'Not resent: no relevant licensed photograph was found.' }, { status: 409 });
+      if (!ed.editorial_photo?.url) await base44.asServiceRole.entities.NewsletterEdition.update(ed.id, { editorial_photo: photo });
+      const sectionBlocks = sections
         .map((s, i) => sectionCardHtml({ label: s.label, headline: s.headline, body: s.body, callout: s.callout, accent: SECTION_ACCENTS[i % SECTION_ACCENTS.length] })
-          + (ed.editorial_photo?.sectionIndex === i ? newsletterPhotoHtml(ed.editorial_photo) : ''))
+          + (photo.sectionIndex === i ? newsletterPhotoHtml(photo) : ''))
         .join('');
       const htmlBody = buildEmailHtml({ subject: ed.title, editionLabel: label, dateStr, marketSnapshot, sectionBlocks, footerNote: '', spotlightHtml: '', isMorning });
 
@@ -615,12 +620,8 @@ Return JSON:
         try { const d = await fetchIntradayData(trySymbol); if (d) { chartDataMap[chartSectionIdx] = d; break; } } catch (_) {}
       }
     }
-    let photo = null;
-    try {
-      photo = await selectNewsletterPhoto(base44, sections);
-    } catch (error) {
-      console.warn('Newsletter photo omitted:', error.message);
-    }
+    const photo = await findRequiredEditorialPhoto(base44, sections);
+    if (!photo) return Response.json({ error: 'Edition held: no relevant licensed photograph was found.' }, { status: 409 });
 
     // ── Build section HTML blocks ────────────────────────────────────────────
     let sectionBlocks = '';
