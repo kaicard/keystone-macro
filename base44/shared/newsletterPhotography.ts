@@ -1,3 +1,5 @@
+import { escapeHtml as escape } from './escapeHtml.ts';
+
 // Real, licensed photographs selected by the section's concrete subject, not its asset-class label.
 const API = 'https://commons.wikimedia.org/w/api.php';
 const HISTORY_KEY = 'newsletter-photo-history';
@@ -5,9 +7,6 @@ const HEADERS = { 'User-Agent': 'KeystoneMacro/1.0 (https://keystonemacro.com/co
 
 function plain(value) {
   return String(value || '').replace(/<[^>]*>/g, ' ').replace(/&(?:nbsp|amp|quot|#39);/g, ' ').replace(/\s+/g, ' ').trim();
-}
-function escape(value) {
-  return String(value || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function trustedUrl(value, hosts) {
   if (!value) return null;

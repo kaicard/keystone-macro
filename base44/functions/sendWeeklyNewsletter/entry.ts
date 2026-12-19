@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
 import { selectNewsletterPhoto, newsletterPhotoHtml } from '../../shared/newsletterPhotography.ts';
+import { escapeHtml } from '../../shared/escapeHtml.ts';
 
 // ─── Fetch real snapshot data via v8 chart endpoint ────────────────────────────
 async function fetchSnapshotData() {
@@ -80,14 +81,14 @@ function snapRow(m, isLast) {
       <table cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#1a2540;border:1px solid #263352;border-left:4px solid ${accentBar};border-radius:10px;overflow:hidden;">
         <tr>
           <td style="padding:13px 16px 13px 14px;">
-            <div style="font-size:10px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;margin-bottom:6px;">${m.label}</div>
+            <div style="font-size:10px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;margin-bottom:6px;">${escapeHtml(m.label)}</div>
             <table cellpadding="0" cellspacing="0" border="0" width="100%">
               <tr>
                 <td style="vertical-align:middle;width:55%;">
-                  <span style="font-size:18px;font-weight:800;color:#f1f5f9;font-variant-numeric:tabular-nums;letter-spacing:-0.5px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${m.value}</span>
+                  <span style="font-size:18px;font-weight:800;color:#f1f5f9;font-variant-numeric:tabular-nums;letter-spacing:-0.5px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${escapeHtml(m.value)}</span>
                 </td>
                 <td style="text-align:right;vertical-align:middle;width:45%;white-space:nowrap;">
-                  <span style="display:inline-block;background:${changeBg};border-radius:5px;padding:4px 8px;font-size:10.5px;font-weight:700;color:${changeColor};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;white-space:nowrap;line-height:1.2;">${displayChange}</span>
+                  <span style="display:inline-block;background:${changeBg};border-radius:5px;padding:4px 8px;font-size:10.5px;font-weight:700;color:${changeColor};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;white-space:nowrap;line-height:1.2;">${escapeHtml(displayChange)}</span>
                 </td>
               </tr>
             </table>
@@ -105,7 +106,7 @@ function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, pr
 
   const sectionBlocks = sections.map((s, i) => {
     const accent = ACCENTS[i % ACCENTS.length];
-    const bodyHtml = (s.body || '').replace(/\n/g, '<br/>');
+    const bodyHtml = escapeHtml(s.body).replace(/\n/g, '<br/>');
     return `<tr><td style="padding:0 0 16px 0;">
       <div style="border-radius:14px;border:1px solid #e2e8f0;overflow:hidden;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.05);">
         <div style="height:3px;background:${accent};"></div>
@@ -113,10 +114,10 @@ function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, pr
           <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:12px;">
             <tr>
               <td style="padding-right:8px;vertical-align:middle;"><div style="width:7px;height:7px;background:${accent};border-radius:50%;"></div></td>
-              <td style="vertical-align:middle;"><span style="font-size:9px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:${accent};">${s.label}</span></td>
+              <td style="vertical-align:middle;"><span style="font-size:9px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:${accent};">${escapeHtml(s.label)}</span></td>
             </tr>
           </table>
-          <div style="font-size:20px;font-weight:700;color:#0f172a;line-height:1.3;margin-bottom:14px;font-family:Georgia,'Times New Roman',serif;">${s.headline}</div>
+          <div style="font-size:20px;font-weight:700;color:#0f172a;line-height:1.3;margin-bottom:14px;font-family:Georgia,'Times New Roman',serif;">${escapeHtml(s.headline)}</div>
           <div style="font-size:14px;color:#475569;line-height:1.9;">${bodyHtml}</div>
         </div>
       </div>
@@ -136,8 +137,8 @@ function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, pr
         <div style="font-size:20px;font-weight:700;color:#0f172a;line-height:1.3;margin-bottom:14px;font-family:Georgia,'Times New Roman',serif;">What our paid subscribers read this week</div>
         <div style="margin-bottom:16px;">
           ${premiumItems.map(item => `<div style="margin-bottom:10px;padding-left:14px;border-left:3px solid #d97706;">
-            <div style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:2px;">${item.title}</div>
-            ${item.teaser ? `<div style="font-size:13px;color:#64748b;line-height:1.6;">${item.teaser}</div>` : ''}
+            <div style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:2px;">${escapeHtml(item.title)}</div>
+            ${item.teaser ? `<div style="font-size:13px;color:#64748b;line-height:1.6;">${escapeHtml(item.teaser)}</div>` : ''}
           </div>`).join('')}
         </div>
         <div style="border-radius:8px;background:#fef3c7;border-left:3px solid #d97706;padding:14px 18px;margin-bottom:20px;">
@@ -153,7 +154,7 @@ function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, pr
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <title>${subject}</title>
+  <title>${escapeHtml(subject)}</title>
   <style>
     @media only screen and (max-width:600px){
       .outer-wrap{padding:16px 8px 32px!important;}
@@ -184,7 +185,7 @@ function buildWeeklyEmailHtml({ subject, weekRange, marketSnapshot, sections, pr
     <div style="height:3px;background:linear-gradient(90deg,#f59e0b,#d97706,#fbbf24);"></div>
     <div class="hero-pad" style="padding:32px 32px 28px;">
       <div style="font-size:9px;letter-spacing:2.5px;color:#d97706;text-transform:uppercase;font-weight:700;margin-bottom:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Weekly Wrap &nbsp;·&nbsp; ${weekRange}</div>
-      <div class="hero-title" style="font-size:24px;font-weight:800;color:#f8fafc;line-height:1.3;font-family:Georgia,'Times New Roman',serif;margin-bottom:18px;">${subject}</div>
+      <div class="hero-title" style="font-size:24px;font-weight:800;color:#f8fafc;line-height:1.3;font-family:Georgia,'Times New Roman',serif;margin-bottom:18px;">${escapeHtml(subject)}</div>
       <table cellpadding="0" cellspacing="0" border="0">
         <tr><td style="background:rgba(217,119,6,0.15);border:1px solid rgba(217,119,6,0.35);border-radius:5px;padding:4px 10px;">
           <span style="font-size:8px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#fcd34d;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Free Edition &nbsp;·&nbsp; Weekly Recap</span>

@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
 import { selectNewsletterPhoto, newsletterPhotoHtml } from '../../shared/newsletterPhotography.ts';
 import { findRequiredEditorialPhoto } from '../../shared/requiredEditorialPhoto.ts';
+import { escapeHtml } from '../../shared/escapeHtml.ts';
 
 // ─── Prettify label ────────────────────────────────────────────────────────────
 function prettyLabel(raw) {
@@ -172,7 +173,7 @@ function sectionCardHtml({ label, headline, body, callout, accent }) {
     .replace(/\s*\(https?:\/\/[^\)]+\)/g, '')
     .replace(/https?:\/\/\S+/g, '')
     .replace(/\s*\[[^\]]*\]\s*\(https?:\/\/[^\)]+\)/g, '');
-  const bodyHtml = cleanBody.replace(/\n/g, '<br/>');
+  const bodyHtml = escapeHtml(cleanBody).replace(/\n/g, '<br/>');
   return `<tr><td style="padding:0 0 16px 0;">
     <div style="border-radius:14px;border:1px solid #e2e8f0;overflow:hidden;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.05);">
       <div style="height:3px;background:${accent};"></div>
@@ -180,12 +181,12 @@ function sectionCardHtml({ label, headline, body, callout, accent }) {
         <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:12px;">
           <tr>
             <td style="padding-right:8px;vertical-align:middle;"><div style="width:7px;height:7px;background:${accent};border-radius:50%;"></div></td>
-            <td style="vertical-align:middle;"><span style="font-size:9px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:${accent};">${label || ''}</span></td>
+            <td style="vertical-align:middle;"><span style="font-size:9px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:${accent};">${escapeHtml(label)}</span></td>
           </tr>
         </table>
-        <div style="font-size:20px;font-weight:700;color:#0f172a;line-height:1.3;margin-bottom:14px;font-family:Georgia,'Times New Roman',serif;">${headline}</div>
+        <div style="font-size:20px;font-weight:700;color:#0f172a;line-height:1.3;margin-bottom:14px;font-family:Georgia,'Times New Roman',serif;">${escapeHtml(headline)}</div>
         <div style="font-size:14px;color:#475569;line-height:1.9;margin-bottom:${callout ? '18px' : '0'};">${bodyHtml}</div>
-        ${callout ? `<div style="border-radius:8px;background:#f8fafc;border-left:3px solid ${accent};padding:14px 18px;"><div style="font-size:13px;color:#374151;line-height:1.7;font-style:italic;">${callout}</div></div>` : ''}
+        ${callout ? `<div style="border-radius:8px;background:#f8fafc;border-left:3px solid ${accent};padding:14px 18px;"><div style="font-size:13px;color:#374151;line-height:1.7;font-style:italic;">${escapeHtml(callout)}</div></div>` : ''}
       </div>
     </div>
   </td></tr>`;
@@ -210,8 +211,8 @@ function chartCardHtml({ title, symbol, chartUrl, caption, open, close, high, lo
           <tr>
             <td style="vertical-align:top;">
               <div style="font-size:8px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#94a3b8;margin-bottom:5px;">Intraday · Today's Session</div>
-              <div style="font-size:17px;font-weight:800;color:#0f172a;letter-spacing:-0.3px;">${title}</div>
-              <div style="font-size:10px;color:#94a3b8;font-weight:600;margin-top:3px;letter-spacing:0.5px;">${symbol}</div>
+              <div style="font-size:17px;font-weight:800;color:#0f172a;letter-spacing:-0.3px;">${escapeHtml(title)}</div>
+              <div style="font-size:10px;color:#94a3b8;font-weight:600;margin-top:3px;letter-spacing:0.5px;">${escapeHtml(symbol)}</div>
             </td>
             <td style="vertical-align:top;text-align:right;padding-left:12px;">
               <div style="font-size:24px;font-weight:800;color:#0f172a;font-variant-numeric:tabular-nums;letter-spacing:-0.5px;">${fmt(close)}</div>
@@ -223,8 +224,8 @@ function chartCardHtml({ title, symbol, chartUrl, caption, open, close, high, lo
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom:1px solid #eef2f7;">
         <tr>${ohlc.map(([lbl, val], idx) => `<td width="25%" style="text-align:center;padding:12px 8px;${idx < 3 ? 'border-right:1px solid #eef2f7;' : ''}"><div style="font-size:8px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#94a3b8;margin-bottom:5px;">${lbl}</div><div style="font-size:13px;font-weight:700;color:#0f172a;font-variant-numeric:tabular-nums;">${fmt(val)}</div></td>`).join('')}</tr>
       </table>
-      <img src="${chartUrl}" alt="${title} intraday" style="display:block;width:100%;max-width:100%;border:none;" />
-      ${caption ? `<div style="padding:12px 22px 14px;border-top:1px solid #eef2f7;"><div style="font-size:11px;color:#64748b;line-height:1.65;font-style:italic;">${caption}</div></div>` : ''}
+      <img src="${escapeHtml(chartUrl)}" alt="${escapeHtml(title)} intraday" style="display:block;width:100%;max-width:100%;border:none;" />
+      ${caption ? `<div style="padding:12px 22px 14px;border-top:1px solid #eef2f7;"><div style="font-size:11px;color:#64748b;line-height:1.65;font-style:italic;">${escapeHtml(caption)}</div></div>` : ''}
     </div>
   </td></tr>`;
 }
@@ -245,14 +246,14 @@ function snapRow(m, isLast) {
       <table cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#1a2540;border:1px solid #263352;border-left:4px solid ${accentBar};border-radius:10px;overflow:hidden;">
         <tr>
           <td style="padding:13px 16px 13px 14px;">
-            <div style="font-size:10px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;margin-bottom:6px;">${m.label}</div>
+            <div style="font-size:10px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;margin-bottom:6px;">${escapeHtml(m.label)}</div>
             <table cellpadding="0" cellspacing="0" border="0" width="100%">
               <tr>
                 <td style="vertical-align:middle;width:55%;">
-                  <span style="font-size:18px;font-weight:800;color:#f1f5f9;font-variant-numeric:tabular-nums;letter-spacing:-0.5px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${m.value}</span>
+                  <span style="font-size:18px;font-weight:800;color:#f1f5f9;font-variant-numeric:tabular-nums;letter-spacing:-0.5px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${escapeHtml(m.value)}</span>
                 </td>
                 <td style="text-align:right;vertical-align:middle;width:45%;white-space:nowrap;">
-                  <span style="display:inline-block;background:${changeBg};border-radius:5px;padding:4px 8px;font-size:10.5px;font-weight:700;color:${changeColor};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;white-space:nowrap;line-height:1.2;">${displayChange}</span>
+                  <span style="display:inline-block;background:${changeBg};border-radius:5px;padding:4px 8px;font-size:10.5px;font-weight:700;color:${changeColor};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;white-space:nowrap;line-height:1.2;">${escapeHtml(displayChange)}</span>
                 </td>
               </tr>
             </table>
@@ -266,15 +267,15 @@ function snapRow(m, isLast) {
 // ─── Spotlight block (rotating editorial element) ──────────────────────────────
 function spotlightBlockHtml({ pillar, spotlight, accent }) {
   if (!spotlight) return '';
-  const header = `${pillar.name} &nbsp;·&nbsp; ${spotlight.headline || 'Spotlight'}`;
+  const header = `${escapeHtml(pillar.name)} &nbsp;·&nbsp; ${escapeHtml(spotlight.headline || 'Spotlight')}`;
   if (spotlight.type === 'number') {
     return `<tr><td style="padding:0 0 16px 0;">
       <div style="border-radius:14px;border:1px solid #e2e8f0;overflow:hidden;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.05);">
         <div style="height:3px;background:${accent};"></div>
         <div style="padding:24px 28px 26px;text-align:center;">
           <div style="font-size:9px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:${accent};margin-bottom:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${header}</div>
-          <div style="font-size:44px;font-weight:800;color:#0f172a;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-1.5px;font-family:Georgia,'Times New Roman',serif;">${spotlight.value || '-'}</div>
-          ${spotlight.context ? `<div style="font-size:13px;color:#475569;line-height:1.65;margin-top:14px;font-style:italic;font-family:Georgia,'Times New Roman',serif;max-width:420px;margin-left:auto;margin-right:auto;">${spotlight.context}</div>` : ''}
+          <div style="font-size:44px;font-weight:800;color:#0f172a;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-1.5px;font-family:Georgia,'Times New Roman',serif;">${escapeHtml(spotlight.value || '-')}</div>
+          ${spotlight.context ? `<div style="font-size:13px;color:#475569;line-height:1.65;margin-top:14px;font-style:italic;font-family:Georgia,'Times New Roman',serif;max-width:420px;margin-left:auto;margin-right:auto;">${escapeHtml(spotlight.context)}</div>` : ''}
         </div>
       </div>
     </td></tr>`;
@@ -282,7 +283,7 @@ function spotlightBlockHtml({ pillar, spotlight, accent }) {
   const items = (spotlight.items || []).slice(0, 3);
   const itemRows = items.map(it => `<table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:11px;"><tr>
       <td style="vertical-align:top;padding-right:12px;color:${accent};font-weight:800;font-size:15px;line-height:1.5;">→</td>
-      <td style="font-size:14px;color:#334155;line-height:1.65;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${it}</td>
+      <td style="font-size:14px;color:#334155;line-height:1.65;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">${escapeHtml(it)}</td>
     </tr></table>`).join('');
   return `<tr><td style="padding:0 0 16px 0;">
     <div style="border-radius:14px;border:1px solid #e2e8f0;overflow:hidden;background:#ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.05);">
@@ -310,7 +311,7 @@ function buildEmailHtml({ subject, editionLabel, dateStr, marketSnapshot, sectio
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <title>${subject}</title>
+  <title>${escapeHtml(subject)}</title>
   <style>
     @media only screen and (max-width:600px){
       .outer-wrap{padding:16px 8px 32px!important;}
@@ -339,7 +340,7 @@ function buildEmailHtml({ subject, editionLabel, dateStr, marketSnapshot, sectio
     <div style="height:3px;${headerGradient}"></div>
     <div class="hero-pad" style="padding:32px 32px 28px;">
       <div style="font-size:9px;letter-spacing:2.5px;color:${editionColor};text-transform:uppercase;font-weight:700;margin-bottom:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">${editionBadge} &nbsp;·&nbsp; ${dateStr}</div>
-      <div class="hero-title" style="font-size:24px;font-weight:800;color:#f8fafc;line-height:1.3;font-family:Georgia,'Times New Roman',serif;margin-bottom:18px;">${subject}</div>
+      <div class="hero-title" style="font-size:24px;font-weight:800;color:#f8fafc;line-height:1.3;font-family:Georgia,'Times New Roman',serif;margin-bottom:18px;">${escapeHtml(subject)}</div>
       <table cellpadding="0" cellspacing="0" border="0">
         <tr><td style="background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.35);border-radius:5px;padding:4px 10px;">
           <span style="font-size:8px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#a5b4fc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Premium Edition &nbsp;·&nbsp; Charts &amp; Analysis</span>
@@ -383,7 +384,7 @@ function buildEmailHtml({ subject, editionLabel, dateStr, marketSnapshot, sectio
 
   <!-- Footer -->
   <tr><td class="footer-pad" style="padding:22px 32px;text-align:center;">
-    <div style="font-size:12px;color:#64748b;line-height:1.9;font-style:italic;margin-bottom:16px;font-family:Georgia,'Times New Roman',serif;">${footerNote}</div>
+    <div style="font-size:12px;color:#64748b;line-height:1.9;font-style:italic;margin-bottom:16px;font-family:Georgia,'Times New Roman',serif;">${escapeHtml(footerNote)}</div>
     <div style="border-top:1px solid #e2e8f0;padding-top:14px;">
       <span style="font-size:10px;color:#94a3b8;line-height:2.2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
         The Keystone Macro Brief &nbsp;·&nbsp; Institutional Research &amp; Market Intelligence<br/>
