@@ -5,7 +5,7 @@
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "*/5 * * * *",
+      "cron_expression": "*/30 * * * *",
       "one_time_date": null,
       "timezone": "Europe/London",
       "interval_value": null,
@@ -40,6 +40,6 @@
       }
     ]
   },
-  "description": "Prepare existing outstanding research analyses, newest first, and recover missed preparations every five minutes without requiring an open browser.",
+  "description": "Prepare existing outstanding research analyses, newest first, and recover missed attempts every 30 minutes. New stories are still prepared immediately by the separate new-story workflow.",
   "name": "Prepare Outstanding Research Analyses"
 }
