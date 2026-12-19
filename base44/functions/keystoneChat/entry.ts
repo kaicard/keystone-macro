@@ -121,6 +121,9 @@ export default async function (req: Request): Promise<Response> {
     return Response.json({ reply: extractReply(response) });
   } catch (error) {
     console.error('Chat request failed:', error);
+    if (error instanceof Error && /^You have reached the limit of integrations for this month\b/i.test(error.message)) {
+      return Response.json({ error: 'Keystone AI is temporarily unavailable because this site has reached its monthly AI usage limit.' }, { status: 503 });
+    }
     return Response.json({ error: 'Unable to process the request.' }, { status: 500 });
   }
 }
