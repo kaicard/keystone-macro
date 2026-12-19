@@ -413,7 +413,7 @@ function buildEmailHtml({ subject, dateStr, marketSnapshot, sectionBlocks, foote
 }
 
 // ─── Main handler ──────────────────────────────────────────────────────────────
-Deno.serve(async (req) => {
+export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
 
@@ -425,6 +425,10 @@ Deno.serve(async (req) => {
     }
     if (user.role !== 'admin') {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
+    const recipient = typeof user.email === 'string' ? user.email.trim() : '';
+    if (!recipient) {
+      return Response.json({ error: 'No email is available for this account.' }, { status: 400 });
     }
 
     const now = new Date();
@@ -610,14 +614,14 @@ Return JSON:
     const htmlBody = buildEmailHtml({ subject, dateStr, marketSnapshot, sectionBlocks, footerNote });
 
     await base44.asServiceRole.integrations.Core.SendEmail({
-      to: 'kaicard05@gmail.com',
+      to: recipient,
       subject: `[TEST] The Keystone Macro Brief - Evening Wrap - ${dateStr}`,
       body: htmlBody,
       from_name: 'The Keystone Macro Brief',
     });
 
     return Response.json({
-      message: 'Test edition sent to kaicard05@gmail.com',
+      message: 'Test edition sent to your account email.',
       subject,
       chart_section: chartSectionIdx >= 0 ? sections[chartSectionIdx]?.label : 'none',
       image_section: imageSectionIdx >= 0 ? sections[imageSectionIdx]?.label : 'none',
@@ -633,4 +637,4 @@ Return JSON:
     console.error('Test email request failed:', error);
     return Response.json({ error: 'Unable to process the request.' }, { status: 500 });
   }
-});
+}

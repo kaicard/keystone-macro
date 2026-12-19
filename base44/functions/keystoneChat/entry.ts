@@ -73,6 +73,9 @@ export default async function (req: Request): Promise<Response> {
     const user = await getCaller(base44);
     if (!user) return signInRequired();
     const body = await req.json().catch(() => ({}));
+    if (body?.action === 'checkOwnerInsightsAccess') {
+      return Response.json({ allowed: canReadOwnerInsights(user) }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const message = typeof body?.message === 'string' ? body.message.trim() : '';
     const mode = body?.mode === 'widget' ? 'widget' : 'analyst';
 

@@ -1,7 +1,9 @@
-const OWNER_ACCOUNT_ID = '69b9efd1e34861737a4d8958';
+import { secrets } from 'base44:runtime';
 
 export function canReadOwnerInsights(user) {
-  return user?.id === OWNER_ACCOUNT_ID && user?.role === 'admin';
+  if (user?.role !== 'admin') return false;
+  const ownerId = secrets.get('OWNER_USER_ID')?.trim();
+  return Boolean(ownerId && user.id === ownerId);
 }
 
 export async function readOwnerInsights(base44) {
