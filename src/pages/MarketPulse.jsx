@@ -16,6 +16,8 @@ import CreditAndCurve from '@/components/marketpulse/CreditAndCurve';
 import LiveTickerBar from '@/components/marketpulse/LiveTickerBar';
 import InstrumentChartModal from '@/components/marketpulse/InstrumentChartModal';
 import PerformanceChart from '@/components/marketpulse/PerformanceChart';
+import MarketCurves from '@/components/marketpulse/MarketCurves';
+import MarketsOverview from '@/components/marketpulse/MarketsOverview';
 import CommoditySpot from '@/components/marketpulse/CommoditySpot';
 
 function fmtPrice(price, name) {
@@ -57,7 +59,7 @@ function getYahooUrl(item) {
   return `https://finance.yahoo.com/quote/${sym}`;
 }
 
-function LiveTile({ item, onSelect, watchlist }) {
+function LiveTile({ item, onSelect, watchlist, label, showClosedChange = false }) {
   const status = getInstrumentStatus(item.category === 'commodities'
     ? item.ticker.endsWith('=F') ? 'WTI Crude' : item.ticker === 'SLV' ? 'SPY' : item.ticker
     : item.name || item.ticker);
@@ -68,11 +70,12 @@ function LiveTile({ item, onSelect, watchlist }) {
     <div className="relative group/tile">
       <div onClick={() => onSelect(item)} className="cursor-pointer">
         <MarketTile
-          name={item.name || item.ticker}
+          name={label || item.name || item.ticker}
           value={fmtPrice(item.price, item.name)}
           change={fmtChange(item.change_pct)}
           direction={item.direction}
-          closed={!status.open}
+          closed={!status.open && !showClosedChange}
+          subtext={!status.open && showClosedChange ? 'Market closed' : undefined}
         />
       </div>
       <button
@@ -226,52 +229,12 @@ export default function MarketPulse() {
                 <TabsTrigger value="commodities">Commodities</TabsTrigger>
                 <TabsTrigger value="fx">FX</TabsTrigger>
                 <TabsTrigger value="crypto">Crypto</TabsTrigger>
+                <TabsTrigger value="curves">Curves</TabsTrigger>
                </TabsList>
 
               <TabsContent value="overview">
-                <div className="space-y-8">
-                  <PerformanceChart />
-                  <div>
-                    <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Global Indices</h3>
-                    <LiveGrid items={live?.indices} cols={4} onSelect={setSelectedInstrument} watchlist={watchlistHook} loading={liveLoading} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Top Movers</h3>
-                    <TopMovers topMovers={context?.top_movers} loading={contextLoading} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Sector Performance</h3>
-                    <SectorHeatmap sectors={context?.sectors} loading={contextLoading} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Credit, Yield Curve & Dollar</h3>
-                    <CreditAndCurve creditSpreads={context?.credit_spreads} yieldCurve={context?.yield_curve} dxy={live?.dxy} loading={loading} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Bonds & Yields</h3>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                      {contextLoading ? [...Array(4)].map((_, i) => <div key={i} className="glass rounded-xl p-4 h-20 bg-muted/30 animate-pulse" />) : (context?.bonds || []).map(b => (
-                        <MarketTile key={b.name} name={b.name} value={b.yield} change={b.change_bps} direction={b.direction} />
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Commodities</h3>
-                    <LiveGrid items={live?.commodities} cols={4} onSelect={setSelectedInstrument} watchlist={watchlistHook} loading={liveLoading} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">FX</h3>
-                    <LiveGrid items={live?.fx} cols={4} onSelect={setSelectedInstrument} watchlist={watchlistHook} loading={liveLoading} />
-                  </div>
-                  {live?.vix && (
-                    <div>
-                      <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Volatility</h3>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        {liveLoading ? <div className="glass rounded-xl p-4 h-20 bg-muted/30 animate-pulse col-span-1" /> : <LiveTile item={live.vix} onSelect={setSelectedInstrument} watchlist={watchlistHook} />}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <MarketsOverview live={live} liveLoading={liveLoading}
+                  renderQuote={(item, label) => <LiveTile key={item.ticker} item={item} label={label} showClosedChange onSelect={setSelectedInstrument} watchlist={watchlistHook} />} />
               </TabsContent>
 
               <TabsContent value="equities">
@@ -283,6 +246,10 @@ export default function MarketPulse() {
                   <div>
                     <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Single Names</h3>
                     <LiveGrid items={live?.equities} cols={4} onSelect={setSelectedInstrument} watchlist={watchlistHook} loading={liveLoading} />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-3 text-[11px] text-muted-foreground uppercase tracking-[0.12em]">Top Movers</h3>
+                    <TopMovers topMovers={context?.top_movers} loading={contextLoading} />
                   </div>
                 </div>
               </TabsContent>
@@ -333,7 +300,11 @@ export default function MarketPulse() {
                 <LiveGrid items={live?.crypto} cols={4} onSelect={setSelectedInstrument} watchlist={watchlistHook} loading={liveLoading} />
               </TabsContent>
 
+              <TabsContent value="curves">
+                <MarketCurves />
+              </TabsContent>
             </Tabs>
+            <div className="mt-8"><PerformanceChart /></div>
           </motion.div>
 
 
