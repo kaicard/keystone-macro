@@ -33,7 +33,7 @@ async function loadCalendar(base44, source, key, now, allowRefresh) {
     if (stored.chunk_ids.some(id => !byId.has(id))) throw new Error('Calendar cache incomplete');
     return JSON.parse(stored.chunk_ids.map(id => byId.get(id)).join(''));
   };
-  if (!allowRefresh && !stored?.chunk_ids?.length) return { events: [], cached: true, stale: true, fetchedAt: entry?.fetched_at || null };
+  if (!allowRefresh && !stored?.chunk_ids?.length) return { events: [], cached: true, stale: true, fetchedAt: null };
   if (!allowRefresh || fresh || coolingDown) return { events: await readStored(), cached: true, stale: !fresh, fetchedAt: entry.fetched_at };
 
   let events;

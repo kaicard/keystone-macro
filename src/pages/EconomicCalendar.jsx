@@ -485,7 +485,9 @@ export default function EconomicCalendar() {
         </div>
 
         <p className="mb-4 text-xs text-muted-foreground" role="status">
-          {liveStatus === 'error' ? 'Calendar refresh failed. Any displayed figures are from the last successful load. ' : liveStatus === 'stale' ? 'Provider unavailable. Showing the last saved calendar. ' : ''}
+          {liveStatus === 'error' || liveStatus === 'stale'
+            ? fetchedAt ? 'Calendar refresh unavailable. Showing the last saved calendar. ' : 'The calendar feed is temporarily unavailable. '
+            : ''}
           Shared calendar updates up to every 30 minutes on weekdays and hourly at weekends.
           {fetchedAt && ` Last updated: ${new Date(fetchedAt).toLocaleString('en-GB')}.`}
           {tab === 'previous' && ' Previous shows earlier events from the provider’s current week only.'}
@@ -501,10 +503,10 @@ export default function EconomicCalendar() {
           ) : (
             <div className="text-center py-20 text-muted-foreground">
               <Calendar className="w-10 h-10 mx-auto mb-4 opacity-20" />
-              <p className="text-sm font-medium mb-1">No events for this period</p>
+              <p className="text-sm font-medium mb-1">{(liveStatus === 'error' || liveStatus === 'stale') && !fetchedAt ? 'Calendar data unavailable' : 'No events for this period'}</p>
               <p className="text-xs text-muted-foreground/50">
-                {liveStatus === 'error'
-                  ? 'Try refreshing or check a different date range.'
+                {(liveStatus === 'error' || liveStatus === 'stale') && !fetchedAt
+                  ? 'We can’t confirm releases until the calendar feed is available again.'
                   : tab === 'today'
                   ? 'No releases match the selected filter today. Check "This Week" for upcoming events.'
                   : 'Use Today, This Week, or Previous.'}

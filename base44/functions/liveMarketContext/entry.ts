@@ -6,8 +6,9 @@ import { getCaller, limitRequests } from '../../shared/requestSecurity.ts';
 import { waitUntil } from 'base44:runtime';
 
 const CACHE_KEY = 'liveMarketContextV2';
-const CACHE_TTL_MS = 35 * 60 * 1000;
 const STALE_THRESHOLD_MS = 18 * 60 * 1000;
+const COMMENTARY_MAX_AGE_MS = 60 * 60 * 1000;
+let pendingRefresh = null;
 
 // Bond yield tickers on Yahoo Finance
 const BOND_TICKERS = [
@@ -54,7 +55,15 @@ function direction(change) {
   return 'flat';
 }
 
-async function refreshInBackground(base44, existingId) {
+function refreshOnce(base44, entry, previous) {
+  if (!pendingRefresh) {
+    pendingRefresh = refreshInBackground(base44, entry?.id, previous)
+      .finally(() => { pendingRefresh = null; });
+  }
+  return pendingRefresh;
+}
+
+async function refreshInBackground(base44, existingId, previous) {
   // Fetch bonds, sectors, and S&P components in parallel
   const allSymbols = [
     ...BOND_TICKERS.map(t => t.sym),
@@ -139,6 +148,10 @@ async function refreshInBackground(base44, existingId) {
     });
   }
 
+  if (!bonds.length && !sectors.length && !movers.length) {
+    throw new Error('Market quote provider did not return usable data.');
+  }
+
   // ── Regime & Market Summary - LLM with real bond/sector data as context ───
   const bondSummary = bonds.map(b => `${b.name}: ${b.yield} (${b.change_bps})`).join(', ');
   const sectorSummary = sectors.map(s => `${s.name}: ${s.change_pct}`).join(', ');
@@ -155,7 +168,10 @@ async function refreshInBackground(base44, existingId) {
     }
   };
 
-  const llmData = await base44.asServiceRole.integrations.Core.InvokeLLM({
+  const commentaryKey = JSON.stringify([today, bondSummary, sectorSummary, moverSummary]);
+  const reuseCommentary = previous?.commentary_key === commentaryKey &&
+    Date.now() - Date.parse(previous.commentary_at) < COMMENTARY_MAX_AGE_MS;
+  const llmData = reuseCommentary ? previous : await base44.asServiceRole.integrations.Core.InvokeLLM({
     prompt: `Today is ${today}. Here are REAL market data points just fetched from Yahoo Finance:
 
 BOND YIELDS: ${bondSummary}
@@ -190,6 +206,8 @@ ${HOUSE_STYLE}`,
     regime: llmData?.regime || null,
     market_summary: llmData?.market_summary || '',
     credit_spreads: sanitizeCreditSpreads(llmData?.credit_spreads),
+    commentary_key: commentaryKey,
+    commentary_at: reuseCommentary ? previous.commentary_at : new Date().toISOString(),
   };
 
   const fetched_at = new Date().toISOString();
@@ -222,14 +240,16 @@ export default async function(req) {
         if (!data?.bonds?.length && !data?.sectors?.length) {
           const limited = await limitRequests(base44, user, 'market-context-refresh');
           if (limited) return limited;
-          const rebuilt = await refreshInBackground(base44, entry.id);
+          const rebuilt = await refreshOnce(base44, entry, data);
           return Response.json({ ok: true, data: rebuilt, cached: false, fetched_at: new Date().toISOString() });
         }
         // Serve any cached data immediately and refresh in the background.
         // This avoids a slow blocking fetch when the cache is merely stale.
         if (age >= STALE_THRESHOLD_MS) {
           const limited = await limitRequests(base44, user, 'market-context-refresh');
-          if (!limited) waitUntil(refreshInBackground(base44, entry.id));
+          if (!limited) waitUntil(refreshOnce(base44, entry, data).catch(error => {
+            console.warn('Market context refresh failed; retaining the last snapshot:', error);
+          }));
         }
         return Response.json({ ok: true, data, cached: true, fetched_at: entry.fetched_at });
       }
@@ -239,7 +259,7 @@ export default async function(req) {
     const limited = await limitRequests(base44, user, 'market-context-refresh');
     if (limited) return limited;
     // Only authenticated callers may start a refresh.
-    const freshData = await refreshInBackground(base44, entry?.id || null);
+    const freshData = await refreshOnce(base44, entry);
     return Response.json({ ok: true, data: freshData, cached: false, fetched_at: new Date().toISOString() });
   } catch (error) {
     console.error('Market context request failed:', error);
