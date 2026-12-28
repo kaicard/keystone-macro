@@ -1,12 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.57';
 import { HOUSE_STYLE } from '../../shared/writingStyle.ts';
 import { getCaller, limitRequests } from '../../shared/requestSecurity.ts';
-
-function readTag(item, tag) {
-  const value = item.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'i'))?.[1] || '';
-  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]*>/g, '')
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").trim();
-}
+import { readRssTag as readTag } from '../../shared/publisherRss.ts';
 
 export default async function(req) {
   try {
